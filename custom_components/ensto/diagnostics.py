@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from dataclasses import asdict, is_dataclass
+import logging
 from typing import Any
 
 from homeassistant.components import bluetooth

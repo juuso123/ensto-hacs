@@ -2,20 +2,19 @@
 """Ensto BLE protocol helper."""
 
 import asyncio
+from binascii import crc_hqx
 import calendar
+from datetime import datetime, timedelta
 import logging
+from math import isfinite
 import random
 import struct
-import unicodedata
-from binascii import crc_hqx
-from datetime import datetime, timedelta
-from math import isfinite
 from typing import Any
+import unicodedata
 
 from bleak import BleakClient, BleakError
 from dateutil import tz
 from dateutil.relativedelta import relativedelta
-
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -230,7 +229,7 @@ async def read_gatt(
         except asyncio.CancelledError:
             raise
 
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             consecutive_failures += 1
 
             _LOGGER.warning(

@@ -6,9 +6,8 @@ import logging
 import math
 from typing import Any
 
-from bleak import BLEDevice, BleakClient, BleakError
+from bleak import BleakClient, BleakError, BLEDevice
 from bleak_retry_connector import establish_connection
-
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, Platform
@@ -20,7 +19,6 @@ from .const import (
     CONF_RESET_CODE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
-    DOMAIN,
 )
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .services import register_device_services

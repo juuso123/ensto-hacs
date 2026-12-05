@@ -2,14 +2,13 @@
 """Bluetooth API for Ensto thermostats."""
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime
+import logging
 from typing import Any, TypeVar
 
 from bleak import BleakClient, BleakError
 from bleak_retry_connector import establish_connection
-
 from homeassistant.components import bluetooth
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
@@ -134,7 +133,7 @@ class EnstoApi:
                 )
                 raise
 
-            except asyncio.TimeoutError as err:
+            except TimeoutError as err:
                 last_error = err
                 _LOGGER.warning(
                     "Connection timeout for %s (attempt %d/%d)",

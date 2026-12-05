@@ -1,25 +1,24 @@
 """Config flow for Ensto integration."""
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Iterable
 import logging
 from typing import Any
-import voluptuous as vol
 
-from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import async_discovered_service_info
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResult
-from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import format_mac
+import voluptuous as vol
 
 from .const import (
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
-    DOMAIN, ENSTO_MANUFACTURER_ID
+    DOMAIN,
+    ENSTO_MANUFACTURER_ID,
 )
 from .models import DiscoveryInfo
 

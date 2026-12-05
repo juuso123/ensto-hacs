@@ -25,7 +25,6 @@ from .ensto_sensors import (
     EnstoSensor,
 )
 
-
 SENSOR_DESCRIPTIONS: dict[EnstoSensor, SensorEntityDescription] = {
     EnstoSensor.ROOM_TEMPERATURE: SensorEntityDescription(
         key=EnstoSensor.ROOM_TEMPERATURE,

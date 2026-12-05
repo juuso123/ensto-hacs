@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections import deque
-from datetime import timedelta, datetime
+from datetime import datetime, timedelta
 import logging
 from statistics import mean
 from typing import Any
