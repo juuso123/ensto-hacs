@@ -5,8 +5,8 @@
     "@juuso123"
   ],
   "config_flow": true,
-  "diagnostics": true,
   "dependencies": ["bluetooth"],
+  "documentation": "https://github.com/juuso123/ensto-hacs",
   "requirements": [
     "bleak>=0.21.0",
     "bleak_retry_connector>=0.3.0",
@@ -14,9 +14,6 @@
     "sensor-state-data>=0.3.1"
   ],
   "issue_tracker": "https://github.com/juuso123/ensto-hacs/issues",
-  "iot_class": "local_polling",  
-  "version": "0.3.2",
-  "documentation": "https://github.com/juuso123/ensto-hacs",
-  "homeassistant": "2026.11.0",
-  "model": "ECO16-BT/ELTE6-BT"
+  "iot_class": "local_polling",
+  "version": "0.3.2"
 }

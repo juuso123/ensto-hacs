@@ -13,12 +13,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 
 from . import ensto_helper
 from .const import (
     CONF_RESET_CODE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
+    DOMAIN,
 )
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .services import register_device_services
@@ -35,6 +37,8 @@ PAIR_RETRY_DELAY = 2
 PAIR_TIMEOUT = 30
 
 type EnstoConfigEntry = ConfigEntry[EnstoBluetoothDeviceCoordinator]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(
