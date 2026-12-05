@@ -133,16 +133,20 @@ async def async_setup_entry(
         PLATFORMS,
     )
 
+    return True
+
 
 async def async_unload_entry(
     hass: HomeAssistant,
     entry: EnstoConfigEntry,
 ) -> None:
     """Unload an Ensto config entry."""
-    await hass.config_entries.async_unload_platforms_or_raise(
+    await hass.config_entries.async_unload_platforms(
         entry,
         PLATFORMS,
     )
+
+    return True
 
 
 def _get_temperature_offset(

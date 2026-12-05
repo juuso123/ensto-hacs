@@ -1,0 +1,160 @@
+"""Tests for the Ensto sensor platform."""
+
+from __future__ import annotations
+
+from homeassistant.const import CONF_ADDRESS, EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.ensto.const import (
+    CONF_RESET_CODE,
+    CONF_TEMPERATURE_OFFSET,
+    DOMAIN,
+)
+
+from .conftest import (
+    ADDRESS,
+    DEVICE_NAME,
+    NORMALIZED_ADDRESS,
+    RESET_CODE,
+    mock_ble_device,
+    patch_api_get_data,
+    patch_bluetooth_device,
+    thermostat_data,
+)
+
+
+async def _setup_entry(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+) -> None:
+    """Set up an Ensto config entry with mocked bluetooth and API."""
+    with (
+        patch_bluetooth_device(mock_ble_device()),
+        patch_api_get_data(thermostat_data()),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def _create_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Create and set up a loaded Ensto config entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_RESET_CODE: RESET_CODE,
+        },
+        unique_id=NORMALIZED_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    await _setup_entry(hass, entry)
+    return entry
+
+
+async def test_temperature_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Test temperature sensor states with the default offset."""
+    await _create_entry(hass)
+
+    room = hass.states.get("sensor.kitchen_room_temperature")
+    assert room is not None
+    assert float(room.state) == 22.5
+    assert room.attributes["device_class"] == "temperature"
+    assert room.attributes["state_class"] == "measurement"
+    assert room.attributes["unit_of_measurement"] == "°C"
+
+    floor = hass.states.get("sensor.kitchen_floor_temperature")
+    assert floor is not None
+    assert float(floor.state) == 32.0
+
+    target = hass.states.get("sensor.kitchen_target_temperature")
+    assert target is not None
+    assert float(target.state) == 27.0
+
+
+async def test_temperature_offset_from_options(
+    hass: HomeAssistant,
+) -> None:
+    """Test that the configured offset is applied to temperatures."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_RESET_CODE: RESET_CODE,
+        },
+        options={CONF_TEMPERATURE_OFFSET: 5},
+        unique_id=NORMALIZED_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    await _setup_entry(hass, entry)
+
+    room = hass.states.get("sensor.kitchen_room_temperature")
+    assert room is not None
+    assert float(room.state) == 25.5
+
+
+async def test_signal_strength_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Test the signal strength diagnostic sensor."""
+    await _create_entry(hass)
+
+    rssi = hass.states.get("sensor.kitchen_signal_strength")
+    assert rssi is not None
+    assert rssi.state == "-58"
+    assert rssi.attributes["device_class"] == "signal_strength"
+    assert rssi.attributes["unit_of_measurement"] == "dBm"
+
+    entity_registry = er.async_get(hass)
+    registry_entry = entity_registry.async_get(
+        "sensor.kitchen_signal_strength"
+    )
+    assert registry_entry is not None
+    assert registry_entry.entity_category is EntityCategory.DIAGNOSTIC
+
+
+async def test_energy_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Test energy sensor states, units and device class."""
+    await _create_entry(hass)
+
+    current_hour = hass.states.get("sensor.kitchen_energy_current_hour")
+    assert current_hour is not None
+    assert float(current_hour.state) == 0.5
+    assert current_hour.attributes["device_class"] == "energy"
+    assert current_hour.attributes["unit_of_measurement"] == "kWh"
+
+    last_25_hours = hass.states.get("sensor.kitchen_energy_last_25_hours")
+    assert last_25_hours is not None
+    assert float(last_25_hours.state) == 1.5
+
+    last_7_days = hass.states.get("sensor.kitchen_energy_last_7_days")
+    assert last_7_days is not None
+    assert float(last_7_days.state) == 10.0
+
+    last_12_months = hass.states.get("sensor.kitchen_energy_last_12_months")
+    assert last_12_months is not None
+    assert float(last_12_months.state) == 100.0
+
+
+async def test_entities_linked_to_device(
+    hass: HomeAssistant,
+) -> None:
+    """Test that all entities belong to the thermostat device."""
+    entry = await _create_entry(hass)
+
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get_device(identifiers={(DOMAIN, ADDRESS)})
+    assert device is not None
+
+    entity_registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    assert entries
+    for entity_entry in entries:
+        assert entity_entry.device_id == device.id
