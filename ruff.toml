@@ -1,0 +1,14 @@
+target-version = "py313"
+
+[lint]
+select = [
+  "E",
+  "F",
+  "I",
+  "UP",
+]
+ignore = ["E501"]
+
+[lint.isort]
+force-sort-within-sections = true
+combine-as-imports = true

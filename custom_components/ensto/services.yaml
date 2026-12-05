@@ -1,0 +1,88 @@
+set_boost:
+  name: Set boost
+  description: Set boost with temperature offset to thermostat
+  fields:
+    device_id:
+      name: Device
+      description: The Ensto thermostat to control
+      required: true
+      selector:
+        device:
+          integration: ensto
+    boost_enabled:
+      name: Boost enabled
+      description: Set boost state
+      example: "true"
+      required: true
+      selector:
+        boolean:
+    temperature_offset_degrees:
+      name: Boost temperature offset degrees
+      description: Set offset degrees
+      example: "3"
+      selector:
+        number:
+          min: -10
+          max: 10
+    setpoint_minutes:
+      name: Boost setpoint minutes
+      description: Set boost time setpoint minutes
+      example: "60"
+      selector:
+        number:
+          min: 0
+          max: 120
+
+get_information:
+  name: Get information
+  description: Read all information from the thermostat
+  fields:
+    device_id:
+      name: Device
+      description: The Ensto thermostat to read
+      required: true
+      selector:
+        device:
+          integration: ensto
+
+set_vacation:
+  name: Set vacation mode
+  description: Enable or disable vacation mode with temperature offset and date range
+  fields:
+    device_id:
+      name: Device
+      description: The Ensto thermostat to control
+      required: true
+      selector:
+        device:
+          integration: ensto
+    date_from:
+      name: Start date
+      description: When vacation mode starts
+      required: true
+      selector:
+        datetime:
+    date_to:
+      name: End date
+      description: When vacation mode ends
+      required: true
+      selector:
+        datetime:
+    offset_temperature:
+      name: Temperature offset
+      description: Temperature offset in °C during vacation (-50.0 to 50.0)
+      required: false
+      default: 0
+      selector:
+        number:
+          min: -50.0
+          max: 50.0
+          step: 0.1
+          unit_of_measurement: "°C"
+    enabled:
+      name: Enable
+      description: Turn vacation mode on or off
+      required: false
+      default: true
+      selector:
+        boolean:

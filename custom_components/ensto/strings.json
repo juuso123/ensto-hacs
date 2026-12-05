@@ -1,0 +1,69 @@
+{
+	"title": "Ensto",
+	"config": {
+		"step": {
+			"user": {
+				"title": "Select device",
+				"description": "Which device would you like to add?",
+				"data": {
+					"address": "Address",
+					"reset_code": "Reset code"
+				}
+			}
+		},
+		"error": {
+			"not_found": "The device could not be found. Make sure it is powered and nearby."
+		},
+		"abort": {
+			"no_devices_found": "No compatible Ensto devices were detected. Make sure the device is awake and try again."
+		}
+	},
+	"options": {
+		"step": {
+			"init": {
+				"title": "Ensto: Configuration options",
+				"data": {
+					"temperature_offset": "Default temperature offset degrees"
+				},
+				"description": "Set the options for the thermostat"
+			}
+		}
+	},
+	"services": {
+		"set_boost": {
+			"name": "Set boost",
+			"description": "Set boost with temperature offset to thermostat.",
+			"fields": {
+				"boost_enabled": {
+					"name": "Enabled",
+					"description": "Set boost state."
+				},
+				"temperature_offset_degrees": {
+					"name": "Temperature offset degrees",
+					"description": "Set boost temperature offset degrees."
+				},
+				"setpoint_minutes": {
+					"name": "Setpoint minutes",
+					"description": "Set boost time setpoint minutes."
+				}
+			}
+		},
+		"get_information": {
+			"name": "Get information",
+			"description": "Get all thermostat information"
+		}
+	},
+	"exceptions": {
+		"only_device": {
+			"message": "Only devices can be used as targets."
+		}
+	},
+	"system_health": {
+		"info": {
+			"configured_devices": "Configured devices",
+			"available_devices": "Available devices",
+			"unavailable_devices": "Unavailable devices",
+			"devices": "Device status"
+		}
+	}
+}
