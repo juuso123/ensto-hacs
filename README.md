@@ -46,4 +46,4 @@ integration declares a dependency on the `bluetooth` integration and uses
 
 ## License
 
-[MIT](LICENSE)
+[GPL-2.0](LICENSE)
