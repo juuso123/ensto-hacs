@@ -1,8 +1,33 @@
-"""Constants for the Ensto integration."""
+"""Constants for the Ensto BT integration."""
+
+from typing import Final
 
 DOMAIN = "ensto"
+ENSTO_MANUFACTURER_ID = 10246  # 0x2806 little-endian (spec: 0x0628)
 
-CONF_HOST = "host"
+# Configuration
+CONF_RESET_CODE: Final = "reset_code"
+CONF_TEMPERATURE_OFFSET: Final = "temperature_offset"
 
-DEFAULT_NAME = "Ensto"
-DEFAULT_SCAN_INTERVAL = 30
+# State persistence keys (stored in config_entry.data)
+CONF_CONNECTED: Final = "connected"
+CONF_LAST_SUCCESS: Final = "last_success"
+CONF_CONNECTION_FAIL_COUNT: Final = "connection_fail_count"
+
+# Discovery
+CONF_DISCOVERED_EVENT_CLASSES: Final = "known_events"
+
+# Services
+SERVICE_BOOST: Final = "set_boost"
+SERVICE_INFORMATION: Final = "get_information"
+SERVICE_SET_VACATION: Final = "set_vacation"
+
+# Service attributes
+ATTR_ENTITY_ID: Final = "entity_id"
+ATTR_DATE_FROM: Final = "date_from"
+ATTR_DATE_TO: Final = "date_to"
+ATTR_OFFSET_TEMPERATURE: Final = "offset_temperature"
+ATTR_ENABLED: Final = "enabled"
+
+# Defaults
+DEFAULT_TEMPERATURE_OFFSET: Final = 2

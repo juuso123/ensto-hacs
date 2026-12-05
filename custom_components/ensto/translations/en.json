@@ -1,26 +1,71 @@
-{
-  "config": {
-    "step": {
-      "user": {
-        "title": "Ensto",
-        "description": "Set up your Ensto device.",
-        "data": {
-          "name": "Name",
-          "host": "Host"
+{   
+    "title": "Ensto",
+    "config": {        
+        "step": {
+            "user": {
+                "title": "Select device",
+                "description": "Which device would you like to add?",
+                "data": {
+                    "address":"Address",
+                    "reset_code": "Reset code"
+                }                
+            }
+        },
+        "error": {
+            "cannot_connect": "Cannot connect.",
+            "unknown": "Unkown error."
+        },
+        "abort": {
+            "no_devices_found": "No unconfigured Ensto devices found in pairing mode.",
+             "already_configured": "Device already configured."
         }
-      }
     },
-    "error": {},
-    "abort": {
-      "already_configured": "This device is already configured."
-    }
+    "options": {
+        "step": {
+            "init": {
+                "title": "Ensto: Configuration options",
+                "data": {
+                    "boost_temperature_offset": "Boost temperature offset degrees"
+                },
+                "description": "Set the options for the thermostat"
+            }
+        }
+    },
+    "services": {
+        "set_boost": {
+            "name": "Set boost",
+            "description": "Set boost with temperature offset to thermostat.",
+            "fields": {
+                "boost_enabled": {
+                    "name": "Enabled",
+                    "description": "Set boost state."
+                },
+                "temperature_offset_degrees": {
+                    "name": "Temperature offset degrees",
+                    "description": "Set boost temperature offset degrees."
+                },
+                "setpoint_minutes": {
+                    "name": "Setpoint minutes",
+                    "description": "Set boost time setpoint minutes."
+                }
+            }
+        },
+        "get_information": {
+            "name": "Get information",
+            "description": "Get all thermostat information"
+        }
+    },
+    "exceptions": {
+        "only_device": {
+         "message": "Only devices can be used as targets."
+        }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Ensto options",
-        "data": {}
-      }
-    }
+    "system_health": {
+        "info": {
+			"configured_devices": "Configured devices",
+			"available_devices": "Available devices",
+			"unavailable_devices": "Unavailable devices",
+			"devices": "Device status"
+		}
   }
 }

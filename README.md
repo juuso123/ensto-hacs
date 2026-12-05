@@ -1,11 +1,17 @@
 # ensto-hacs
 
-Home Assistant HACS custom component for Ensto devices.
+Home Assistant custom integration for Ensto Bluetooth thermostats
+(ECO16-BT, ELTE6-BT and other Ensto thermostats using the same BLE interface),
+installable via [HACS](https://hacs.xyz).
 
-> [!WARNING]
-> This integration is under active development. Device communication is not
-> implemented yet; the repository currently contains the basic integration
-> scaffold.
+## Features
+
+- Bluetooth Low Energy connection to supported Ensto thermostats
+- Sensors: room temperature, floor temperature, target temperature, signal
+  strength, energy today
+- Binary sensors: relay state, boost, calendar, vacation
+- Services: `set_boost`, `set_vacation`, `get_information`
+- Diagnostics and system health support
 
 ## Installation
 
@@ -26,7 +32,11 @@ Home Assistant HACS custom component for Ensto devices.
 
 1. Go to **Settings → Devices & Services**.
 2. Click **Add Integration** and select **Ensto**.
-3. Follow the configuration flow.
+3. Pick your thermostat from the discovered devices and enter its reset code.
+
+A Bluetooth adapter (or Bluetooth proxy within range) is required. The
+integration declares a dependency on the `bluetooth` integration and uses
+`bleak` with `bleak-retry-connector`.
 
 ## Development
 

@@ -1,63 +1,214 @@
-"""Config flow to configure the Ensto integration."""
-
+"""Config flow for Ensto integration."""
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Iterable
+import logging
 from typing import Any
-
-from homeassistant import config_entries
-from homeassistant.core import callback
-import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 
-from .const import CONF_HOST, DEFAULT_NAME, DOMAIN
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import async_discovered_service_info
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import AbortFlow, FlowResult
+from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers import device_registry as dr
 
-STEP_USER_DATA_SCHEMA = vol.Schema(
-    {
-        vol.Required("name", default=DEFAULT_NAME): cv.string,
-        vol.Required(CONF_HOST): cv.string,
-    }
+from .const import (
+    CONF_TEMPERATURE_OFFSET,
+    DEFAULT_TEMPERATURE_OFFSET,
+    DOMAIN, ENSTO_MANUFACTURER_ID
 )
+from .models import DiscoveryInfo
+
+_LOGGER = logging.getLogger(__name__)
 
 
-class EnstoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Ensto."""
+class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle config flows for Ensto."""
 
     VERSION = 1
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Handle the initial step."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            await self.async_set_unique_id(user_input[CONF_HOST])
-            self._abort_if_unique_id_configured()
-            return self.async_create_entry(title=user_input["name"], data=user_input)
-
-        return self.async_show_form(
-            step_id="user",
-            data_schema=STEP_USER_DATA_SCHEMA,
-            errors=errors,
-        )
+    def __init__(self) -> None:
+        """Initialize the config flow."""
+        self._discovered_advs: dict[str, DiscoveryInfo] = {}
 
     @staticmethod
     @callback
-    def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
-    ) -> EnstoOptionsFlowHandler:
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowHandler:
         """Get the options flow for this handler."""
-        return EnstoOptionsFlowHandler()
+        return OptionsFlowHandler()
 
+    async def async_migrate_entry(
+        self, config_entry: ConfigEntry, version: int
+    ) -> bool:
+        """Migrate a config entry from an older version to a newer version."""
+        _LOGGER.debug(
+            "Migrating Ensto config entry %s from version %s to version %s",
+            config_entry.entry_id,
+            version,
+            self.VERSION,
+        )
 
-class EnstoOptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle options flow for Ensto."""
+        # No migrations needed for version 1
+        # Add migration logic here when increasing VERSION
+        return True
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Handle user initialized flow."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            address = user_input[CONF_ADDRESS]
+
+            if address not in self._discovered_advs:
+                errors["base"] = "not_found"
+            else:
+                info = self._discovered_advs[address]
+
+                # Validate unique_id format
+                unique_id = format_mac(info.address)
+                if not unique_id or len(unique_id) == 0:
+                    errors["base"] = "invalid_device_id"
+                else:
+                    await self.async_set_unique_id(
+                        unique_id, raise_on_progress=False
+                    )
+                    self._abort_if_unique_id_configured()
+
+                    # Create device registry entry
+                    device_registry = dr.async_get(self.hass)
+                    device_registry.async_get_or_create(
+                        config_entry_id=info.address,
+                        identifiers={(DOMAIN, unique_id)},
+                        name=info.name,
+                        manufacturer="Ensto",
+                        model="Bluetooth thermostat",
+                    )
+
+                    return self.async_create_entry(
+                        title=f"{info.name} ({info.address})",
+                        data={CONF_ADDRESS: info.address},
+                    )
+
+        # Show scanning screen first
+        if not self._discovered_advs:
+            return await self.async_step_scan()
+
+        device_list = {
+            address: f"{info.name} ({address}, RSSI {info.rssi})"
+            for address, info  in self._discovered_advs.items()
+        }
+        
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_ADDRESS): vol.In(device_list)
+                }
+            ),
+            errors=errors,
+            description_placeholders={"count": len(device_list)},
+        )
+
+    async def async_step_scan(self, user_input=None):
+        """Show device scanning progress."""
+        _LOGGER.debug("Start discovering devices")
+        await self._async_discover_devices()
+        return await self.async_step_user()
+
+    async def _discover_bluetooth_devices(self)-> Iterable[DiscoveryInfo]:
+        """Scan for Bluetooth devices and discover their advertisements."""
+        _LOGGER.debug("Start discovery of bluetooth devices")
+        devices: list[DiscoveryInfo] = []
+
+        _LOGGER.debug("Starting read values")
+        try:
+            for info in async_discovered_service_info(self.hass):
+                device = info.device
+                adv = info.advertisement
+                devices.append(
+                    DiscoveryInfo(
+                        rssi=info.rssi or adv.rssi or -999,
+                        name=device.name or adv.local_name or "Unknown",
+                        address=device.address,
+                        service_uuids=adv.service_uuids or [],
+                        manufacturer_data=adv.manufacturer_data or {},
+                    )
+                )
+            return devices
+        except Exception:
+            _LOGGER.debug("Failed reading discovered_devices_and_advertisement_data, falling back", exc_info=True)
+        
+        return devices
+
+    @callback
+    async def _async_discover_devices(self) -> None:
+        """Discover Ensto devices."""
+        current_addresses = {format_mac(addr) for addr, _ in self._async_current_ids()}
+        for discovery_info in await self._discover_bluetooth_devices():
+            address = discovery_info.address
+            
+            if (
+                format_mac(address) in current_addresses
+                or address in self._discovered_advs
+            ):
+                continue
+
+            # Check manufacturer data
+            md = discovery_info.manufacturer_data.get(ENSTO_MANUFACTURER_ID)
+            if md is None:
+                continue            
+            _LOGGER.debug("Ensto device %s discovered",address)
+            if len(md) < 9:
+                continue
+            
+            # Parse model number from manufacturer data
+            try:
+                # Format: "ModelNumber;PAIRINGFLAG;MASTERFLAG;"
+                data_str = md.decode('ascii')
+                model_number = data_str.split(';')[0]
+                if model_number not in ("ELTE6-BT", "ECO16-BT"):
+                    _LOGGER.debug("Skipping non-thermostat Ensto device: %s", model_number)
+                    continue
+            except (UnicodeDecodeError, IndexError):
+                continue
+
+            # Add filter for when in pairing mode
+            pairing = int(md[8:9].decode())
+            _LOGGER.debug("Pairing = %i",pairing)
+            if pairing != 1:
+                continue
+            _LOGGER.debug("Ensto device %s discovered",address)
+            self._discovered_advs[address] = discovery_info
+
+        if not self._discovered_advs:
+            _LOGGER.warning("No Ensto devices found")
+            raise AbortFlow("no_devices_found")
+
+class OptionsFlowHandler(OptionsFlow):
+    """Handle the options flow for the component."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Manage the options."""
+    ) -> FlowResult:
+        """Show options form."""
         if user_input is not None:
+            # The flow manager applies this to config_entry.options itself.
             return self.async_create_entry(title="", data=user_input)
 
-        return self.async_show_form(step_id="init")
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_TEMPERATURE_OFFSET,
+                    default=self.config_entry.options.get(
+                        CONF_TEMPERATURE_OFFSET, DEFAULT_TEMPERATURE_OFFSET
+                    ),
+                ): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
+            }
+        )
+
+        return self.async_show_form(step_id="init", data_schema=schema)
