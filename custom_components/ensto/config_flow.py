@@ -10,7 +10,6 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResult
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
 import voluptuous as vol
 
@@ -78,16 +77,6 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                     self._abort_if_unique_id_configured()
 
-                    # Create device registry entry
-                    device_registry = dr.async_get(self.hass)
-                    device_registry.async_get_or_create(
-                        config_entry_id=info.address,
-                        identifiers={(DOMAIN, unique_id)},
-                        name=info.name,
-                        manufacturer="Ensto",
-                        model="Bluetooth thermostat",
-                    )
-
                     return self.async_create_entry(
                         title=f"{info.name} ({info.address})",
                         data={CONF_ADDRESS: info.address},
@@ -147,7 +136,9 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     async def _async_discover_devices(self) -> None:
         """Discover Ensto devices."""
-        current_addresses = {format_mac(addr) for addr, _ in self._async_current_ids()}
+        current_addresses = {
+            format_mac(addr) for addr in self._async_current_ids()
+        }
         for discovery_info in await self._discover_bluetooth_devices():
             address = discovery_info.address
             
@@ -160,9 +151,9 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
             # Check manufacturer data
             md = discovery_info.manufacturer_data.get(ENSTO_MANUFACTURER_ID)
             if md is None:
-                continue            
+                continue
             _LOGGER.debug("Ensto device %s discovered",address)
-            if len(md) < 9:
+            if len(md) < 10:
                 continue
             
             # Parse model number from manufacturer data
@@ -177,7 +168,7 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                 continue
 
             # Add filter for when in pairing mode
-            pairing = int(md[8:9].decode())
+            pairing = int(md[9:10].decode())
             _LOGGER.debug("Pairing = %i",pairing)
             if pairing != 1:
                 continue

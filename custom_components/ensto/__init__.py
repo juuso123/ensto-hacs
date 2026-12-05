@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 
 from . import ensto_helper
 from .const import (
@@ -74,6 +74,15 @@ async def async_setup_entry(
             f"Ensto thermostat {address} is not currently available "
             "as a connectable Bluetooth device"
         )
+
+    device_registry = dr.async_get(hass)
+    device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, address)},
+        name=ble_device.name or entry.title,
+        manufacturer="Ensto",
+        model="Bluetooth thermostat",
+    )
 
     reset_code = entry.data.get(CONF_RESET_CODE)
 
