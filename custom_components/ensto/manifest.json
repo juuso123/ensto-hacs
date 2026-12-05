@@ -1,6 +1,7 @@
 {
   "domain": "ensto",
   "name": "Ensto",
+  "categories": ["climate.thermostats_heating"],
   "codeowners": ["@juuso123"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
