@@ -28,6 +28,7 @@ from .services import register_device_services
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
+    Platform.CLIMATE,
     Platform.SENSOR,
     Platform.BINARY_SENSOR,
 ]

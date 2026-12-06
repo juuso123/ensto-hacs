@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import (
@@ -15,8 +16,6 @@ from homeassistant.exceptions import (
     ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv, device_registry as dr
-from homeassistant.helpers.ratelimit import KeyedRateLimit
-from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
@@ -35,43 +34,26 @@ from .ensto_api import EnstoError
 _LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
-# RATE LIMITING USING HA'S KeyedRateLimit
+# RATE LIMITING
 # =============================================================================
 # Rate limit: 1 call per 5 seconds per device
 _RATE_LIMIT_SECONDS = 5.0
 
-# Will be initialized per hass instance
-_rate_limiter: KeyedRateLimit | None = None
+# Monotonic timestamp of the last accepted call per device id
+_last_triggered: dict[str, float] = {}
 
-def _get_rate_limiter(hass: HomeAssistant) -> KeyedRateLimit:
-    """Get or create the rate limiter instance."""
-    global _rate_limiter
-    if _rate_limiter is None:
-        _rate_limiter = KeyedRateLimit(hass)
-    return _rate_limiter
-
-async def _check_rate_limit(
-    hass: HomeAssistant,
-    device_id: str,
-) -> None:
-    """Check rate limit and raise error if exceeded.
-
-    Uses HA's KeyedRateLimit to track per-device calls.
-    """
-    rate_limiter = _get_rate_limiter(hass)
-    now = dt_util.utcnow()
-
-    # Check if we're currently rate limited
-    if rate_limiter.async_has_timer(device_id):
-        last_triggered = rate_limiter._last_triggered.get(device_id, 0)
-        wait_time = (_RATE_LIMIT_SECONDS - (now - last_triggered))
+def _check_rate_limit(device_id: str) -> None:
+    """Raise if the device was already called within the rate limit window."""
+    now = time.monotonic()
+    if (
+        (last := _last_triggered.get(device_id)) is not None
+        and (remaining := _RATE_LIMIT_SECONDS - (now - last)) > 0
+    ):
         raise HomeAssistantError(
             f"Rate limit exceeded for {device_id}. "
-            f"Please wait {wait_time:.1f} seconds before calling again."
+            f"Please wait {remaining:.1f} seconds before calling again."
         )
-
-    # Mark as triggered (will be called after action completes)
-    rate_limiter.async_triggered(device_id, now)
+    _last_triggered[device_id] = now
 
 # Preserve the existing list-based device_id format.
 DEVICE_ID_SCHEMA = vol.All(
@@ -85,7 +67,9 @@ BOOST_SCHEMA = vol.Schema(
     {
         vol.Required("device_id"): DEVICE_ID_SCHEMA,
         vol.Required("boost_enabled"): cv.boolean,
-        vol.Optional("temperature_offset_degrees"): vol.Coerce(float),
+        vol.Optional("temperature_offset_degrees"): vol.All(
+            vol.Coerce(float), vol.Range(min=-10.0, max=10.0)
+        ),
         vol.Optional("setpoint_minutes"): vol.Coerce(int),
     }
 )
@@ -133,6 +117,17 @@ def _get_coordinator(
 
     coordinator = config_entry.runtime_data
     return coordinator, config_entry
+
+def _resolve_coordinator(
+    hass: HomeAssistant,
+    device_id: str,
+) -> EnstoBluetoothDeviceCoordinator:
+    """Resolve the loaded coordinator, require a connection, and rate limit."""
+    coordinator, _ = _get_coordinator(hass, device_id)
+    if not coordinator.connected:
+        raise HomeAssistantError(f"Device {device_id} is not connected")
+    _check_rate_limit(device_id)
+    return coordinator
 
 async def register_device_services(
     hass: HomeAssistant,
@@ -189,20 +184,7 @@ async def handle_set_boost(
     """Enable or disable thermostat boost."""
     device_id = call.data["device_id"][0]
 
-    #Use Home Assistant's built-in rate limiting
-    await _check_rate_limit(hass, device_id)
-
-    try:
-        coordinator, entry = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
-
-    if not coordinator or not coordinator.connected:
-        raise HomeAssistantError(
-            f"Device {device_id} is not connected"
-        )
+    coordinator = _resolve_coordinator(hass, device_id)
 
     boost_enabled: bool = call.data["boost_enabled"]
 
@@ -250,15 +232,7 @@ async def handle_get_information(
     """Return detailed thermostat information."""
     device_id = call.data["device_id"][0]
 
-    #Use Home Assistant's built-in rate limiting
-    await _check_rate_limit(hass, device_id)
-
-    try:
-        coordinator, _ = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
+    coordinator = _resolve_coordinator(hass, device_id)
 
     try:
         return await coordinator.async_perform_action(
@@ -277,15 +251,7 @@ async def handle_set_vacation(
     """Handle vacation service calls."""
     device_id = call.data["device_id"][0]
 
-    #Use Home Assistant's built-in rate limiting
-    await _check_rate_limit(hass, device_id)
-
-    try:
-        coordinator, _ = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
+    coordinator = _resolve_coordinator(hass, device_id)
 
     date_from = call.data[ATTR_DATE_FROM]
     date_to = call.data[ATTR_DATE_TO]
@@ -293,7 +259,7 @@ async def handle_set_vacation(
     enabled = call.data.get(ATTR_ENABLED, True)
 
     try:
-        return await coordinator.async_perform_action(
+        await coordinator.async_perform_action(
             "set_vacation",
             date_from,
             date_to,
