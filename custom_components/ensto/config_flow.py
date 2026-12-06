@@ -154,7 +154,6 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
         
         return devices
 
-    @callback
     async def _async_discover_devices(self) -> None:
         """Discover Ensto devices."""
         current_addresses = {
@@ -189,7 +188,10 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                 continue
 
             # Add filter for when in pairing mode
-            pairing = int(md[9:10].decode())
+            try:
+                pairing = int(md[9:10].decode())
+            except (UnicodeDecodeError, IndexError, ValueError):
+                continue
             _LOGGER.debug("Pairing = %i",pairing)
             if pairing != 1:
                 continue

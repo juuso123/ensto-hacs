@@ -319,7 +319,6 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
                 offset or 0.0,
                 True,
             )
-            await self.coordinator.async_request_refresh()
         else:
             await self.coordinator.async_perform_action("set_boost_off")
             if data.vacation.enabled:
@@ -331,4 +330,3 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
                     offset or 0.0,
                     False,
                 )
-                await self.coordinator.async_request_refresh()
