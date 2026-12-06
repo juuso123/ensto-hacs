@@ -314,6 +314,18 @@ class EnstoApi:
                     "alarm code",
                     None,
                 ),
+                # Floor area to heat
+                "floor_area": self._optional_read(
+                    client.read_gatt_char(ensto_helper.FLOOR_AREA_UUID),
+                    "floor area",
+                    b"",
+                ),
+                # Floor sensor type and application-stored offset
+                "sensor_info": self._optional_read(
+                    ensto_helper.get_sensor_dict(client),
+                    "sensor info",
+                    None,
+                ),
             }
 
             results = await asyncio.gather(
@@ -416,6 +428,10 @@ class EnstoApi:
         )
         alarm_json = _safe_get(independent_results, "alarm_code", None)
         heating_power_raw = _safe_get(independent_results, "heating_power", b"")
+        floor_area_raw = _safe_get(independent_results, "floor_area", b"")
+        sensor_info = _safe_get(independent_results, "sensor_info", None)
+        if not isinstance(sensor_info, dict):
+            sensor_info = None
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -473,6 +489,17 @@ class EnstoApi:
                 else None
             ),
             alarm=alarm_json if isinstance(alarm_json, dict) else None,
+            floor_area=(
+                ensto_helper.parse_floor_area(floor_area_raw)
+                if floor_area_raw
+                else None
+            ),
+            sensor_type_name=(
+                sensor_info.get("sensorTypeName") if sensor_info else None
+            ),
+            floor_sensor_offset=(
+                sensor_info.get("floorSensorOffset") if sensor_info else None
+            ),
             target_temperature_min=temperature_limits.get("low"),
             target_temperature_max=temperature_limits.get("high"),
             relay_state=real_time.get("heat"),
