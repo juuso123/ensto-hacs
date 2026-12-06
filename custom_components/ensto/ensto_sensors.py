@@ -40,6 +40,11 @@ class EnstoSensor(StrEnum):
     ALARM = "alarm"
     BOOST_REMAINING_MINUTES = "boost_remaining_minutes"
     HEATING_POWER = "heating_power"
+    FLOOR_AREA = "floor_area"
+    SENSOR_TYPE_NAME = "sensor_type_name"
+    FLOOR_SENSOR_OFFSET = "floor_sensor_offset"
+    TEMPERATURE_LIMIT_MIN = "target_temperature_min"
+    TEMPERATURE_LIMIT_MAX = "target_temperature_max"
 
 class EnstoEntityMixin:
     """Shared logic for Ensto thermostat entities."""
