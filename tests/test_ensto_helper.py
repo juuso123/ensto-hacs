@@ -1,0 +1,296 @@
+"""Tests for the Ensto BLE protocol helper."""
+
+from __future__ import annotations
+
+from datetime import datetime
+import struct
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.ensto import ensto_helper
+from custom_components.ensto.const import ENSTO_MANUFACTURER_ID
+
+assert ENSTO_MANUFACTURER_ID is not None
+
+
+def _client_with_reads(reads: dict[str, bytes | bytearray]) -> MagicMock:
+    """Create a fake BleakClient returning canned characteristic reads."""
+    client = MagicMock()
+    client.address = "AA:BB:CC:DD:EE:FF"
+    client.read_gatt_char = AsyncMock(side_effect=lambda uuid: bytearray(reads[uuid]))
+    client.write_gatt_char = AsyncMock()
+    return client
+
+
+class TestDecodeResetKey:
+    """Test decode_reset_key."""
+
+    def test_decodes_first_four_bytes(self) -> None:
+        assert ensto_helper.decode_reset_key(b"\x01\x02\x03\x04\x05") == [1, 2, 3, 4]
+
+    def test_too_short_raises(self) -> None:
+        with pytest.raises(ValueError, match="too short"):
+            ensto_helper.decode_reset_key(b"\x01\x02")
+
+
+class TestCalculateCrc:
+    """Test calculate_crc."""
+
+    def test_known_value(self) -> None:
+        assert ensto_helper.calculate_crc(b"ENSTO") == 4923
+
+    def test_result_is_14_bit(self) -> None:
+        assert ensto_helper.calculate_crc(b"\x01\x02\x03") == 11693
+        assert 0 <= ensto_helper.calculate_crc(bytes(range(256))) <= 0x3FFF
+
+
+class TestValidateGattLength:
+    """Test validate_gatt_length."""
+
+    def test_valid_length(self) -> None:
+        ensto_helper.validate_gatt_length(b"\x00" * 10, 10, "uuid")
+
+    def test_too_short_raises(self) -> None:
+        with pytest.raises(ValueError, match="expected at least 10"):
+            ensto_helper.validate_gatt_length(b"\x00" * 9, 10, "uuid")
+
+
+class TestGetNormalized:
+    """Test get_normalized."""
+
+    def test_strips_null_terminated_bytes(self) -> None:
+        assert ensto_helper.get_normalized(b"Kitchen\x00garbage") == "Kitchen"
+
+    def test_accepts_str_and_strips(self) -> None:
+        assert ensto_helper.get_normalized("  Kitchen  ") == "Kitchen"
+
+    def test_rejects_other_types(self) -> None:
+        with pytest.raises(TypeError):
+            ensto_helper.get_normalized(123)
+
+
+class TestCreateBoostByteArray:
+    """Test create_boost_byte_array."""
+
+    def test_payload_layout(self) -> None:
+        payload = ensto_helper.create_boost_byte_array(
+            boost_enabled=True,
+            boost_offset_degrees=1.5,
+            boost_offset_percentage=0,
+            boost_time_set_point=30,
+            boost_time_minutes=0,
+        )
+        assert bytes(payload) == b"\x01\x96\x00\x00\x1e\x00\x00\x00"
+
+    def test_offset_out_of_range_raises(self) -> None:
+        with pytest.raises(ValueError, match="outside the supported range"):
+            ensto_helper.create_boost_byte_array(
+                True, 400.0, 0, 30, 0
+            )
+
+    def test_percentage_out_of_range_raises(self) -> None:
+        with pytest.raises(ValueError, match="percentage"):
+            ensto_helper.create_boost_byte_array(
+                True, 1.5, 256, 30, 0
+            )
+
+    def test_setpoint_out_of_range_raises(self) -> None:
+        with pytest.raises(ValueError, match="setpoint"):
+            ensto_helper.create_boost_byte_array(
+                True, 1.5, 0, 65536, 0
+            )
+
+    def test_duration_out_of_range_raises(self) -> None:
+        with pytest.raises(ValueError, match="duration"):
+            ensto_helper.create_boost_byte_array(
+                True, 1.5, 0, 30, -1
+            )
+
+
+class TestGetRealTimeDict:
+    """Test get_real_time_dict."""
+
+    async def test_parses_real_time_data(self) -> None:
+        payload = bytearray(20)
+        payload[1:3] = struct.pack("<H", 250)
+        payload[4:6] = struct.pack("<h", 200)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        payload[15] = 1
+        payload[16:18] = struct.pack("<H", 60)
+        payload[18:20] = struct.pack("<H", 30)
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["targetTemperature"] == 25.0
+        assert result["roomTemperature"] == 20.0
+        assert result["floorTemperature"] == 40.0
+        assert result["heat"] is True
+        assert result["boostEnabled"] is True
+        assert result["boostSetpointMinutes"] == 60
+        assert result["boostRemainingMinutes"] == 30
+
+    async def test_short_payload_raises(self) -> None:
+        client = _client_with_reads({ensto_helper.DATA_UUID: b"\x00" * 10})
+
+        with pytest.raises(ValueError, match="expected at least 20"):
+            await ensto_helper.get_real_time_dict(client)
+
+    async def test_invalid_relay_state_raises(self) -> None:
+        payload = bytearray(20)
+        payload[8] = 2
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        with pytest.raises(ValueError, match="Invalid relay state"):
+            await ensto_helper.get_real_time_dict(client)
+
+
+class TestGetBoostDict:
+    """Test get_boost_dict."""
+
+    async def test_parses_boost_data(self) -> None:
+        payload = bytearray(8)
+        payload[0] = 1
+        payload[1:3] = struct.pack("<h", 150)
+        payload[3] = 200
+        payload[4:6] = struct.pack("<H", 30)
+        payload[6:8] = struct.pack("<H", 15)
+        client = _client_with_reads({ensto_helper.BOOST_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_boost_dict(client)
+
+        assert result == {
+            "boostEnabled": True,
+            "boostOffsetDegrees": 1.5,
+            "boostSetpointMinutes": 30,
+            "boostPercentage": 200,
+            "boostTimeMinutes": 15,
+        }
+
+    async def test_invalid_enabled_raises(self) -> None:
+        payload = bytearray(8)
+        payload[0] = 5
+        client = _client_with_reads({ensto_helper.BOOST_UUID: bytes(payload)})
+
+        with pytest.raises(ValueError, match="Invalid boost enabled"):
+            await ensto_helper.get_boost_dict(client)
+
+
+class TestGetVacationDict:
+    """Test get_vacation_dict."""
+
+    async def test_parses_vacation_data(self) -> None:
+        payload = bytearray(
+            [26, 1, 2, 8, 30, 26, 1, 9, 8, 30]
+        ) + struct.pack("<h", 150) + b"\x00\x00" + b"\x01"
+        client = _client_with_reads({ensto_helper.VACATION_TIME_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_vacation_dict(client)
+
+        assert result["dateFrom"] == "2026-01-02T08:30:00"
+        assert result["dateTo"] == "2026-01-09T08:30:00"
+        assert result["offsetTemperature"] == 1.5
+        assert result["enabled"] is True
+
+    async def test_invalid_enabled_raises(self) -> None:
+        payload = bytearray(15)
+        payload[0:5] = b"\x1a\x01\x02\x08\x1e"
+        payload[5:10] = b"\x1a\x01\t\x08\x1e"
+        payload[14] = 7
+        client = _client_with_reads({ensto_helper.VACATION_TIME_UUID: bytes(payload)})
+
+        with pytest.raises(ValueError, match="Invalid vacation enabled"):
+            await ensto_helper.get_vacation_dict(client)
+
+
+class TestSetVacation:
+    """Test set_vacation."""
+
+    async def test_writes_pairing_and_payload(self) -> None:
+        client = _client_with_reads({})
+        date_from = datetime(2026, 1, 2, 8, 30)
+        date_to = datetime(2026, 1, 9, 8, 30)
+
+        result = await ensto_helper.set_vacation(
+            client,
+            reset_code=bytes([1, 2, 3, 4]),
+            date_from=date_from,
+            date_to=date_to,
+            offset_temperature=1.5,
+            enabled=True,
+        )
+
+        assert result is True
+        reset_calls = client.write_gatt_char.call_args_list
+        assert len(reset_calls) == 2
+        written_uuid, written_payload = reset_calls[1].args
+        assert written_uuid == ensto_helper.VACATION_TIME_UUID
+        assert bytes(written_payload) == (
+            b"\x1a\x01\x02\x08\x1e\x1a\x01\t\x08\x1e\x96\x00\x00\x00\x01"
+        )
+
+    async def test_end_before_start_raises(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="End date must be after start date"):
+            await ensto_helper.set_vacation(
+                client,
+                bytes([1, 2, 3, 4]),
+                datetime(2026, 1, 9, 8, 30),
+                datetime(2026, 1, 2, 8, 30),
+                1.5,
+                True,
+            )
+
+    async def test_offset_out_of_range_raises(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_vacation(
+                client,
+                bytes([1, 2, 3, 4]),
+                datetime(2026, 1, 2, 8, 30),
+                datetime(2026, 1, 9, 8, 30),
+                100.0,
+                True,
+            )
+
+
+class TestSetBoost:
+    """Test set_boost."""
+
+    async def test_writes_pairing_and_boost_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_boost(
+            client,
+            reset_code=bytes([1, 2, 3, 4]),
+            boost_enabled=True,
+            boost_offset_degrees=1.5,
+            boost_time_set_point=30,
+        )
+
+        assert result is True
+        calls = client.write_gatt_char.call_args_list
+        assert len(calls) == 2
+        written_uuid, written_payload = calls[1].args
+        assert written_uuid == ensto_helper.BOOST_UUID
+        assert bytes(written_payload) == b"\x01\x96\x00\x00\x1e\x00\x00\x00"
+
+
+class TestReadGattValidation:
+    """Test read_gatt argument validation."""
+
+    async def test_invalid_retries_raises(self) -> None:
+        with pytest.raises(ValueError, match="max_retries"):
+            await ensto_helper.read_gatt(MagicMock(), "uuid", max_retries=0)
+
+    async def test_invalid_packets_raises(self) -> None:
+        with pytest.raises(ValueError, match="max_packets"):
+            await ensto_helper.read_gatt(MagicMock(), "uuid", max_packets=0)
+
+    async def test_invalid_timeout_raises(self) -> None:
+        with pytest.raises(ValueError, match="timeout"):
+            await ensto_helper.read_gatt(MagicMock(), "uuid", timeout=0)

@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import logging
-from typing import cast
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -15,7 +14,7 @@ from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceValidationError,
 )
-from homeassistant.helpers import config_validation as cv, service
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.ratelimit import KeyedRateLimit
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -116,19 +115,24 @@ def _get_coordinator(
     device_id: str,
 ) -> tuple[EnstoBluetoothDeviceCoordinator, ConfigEntry]:
     """Get the loaded Ensto coordinator and config entry for a device."""
-    _, config_entry = service.async_get_device_and_config_entry(
-        hass,
-        DOMAIN,
-        device_id,
-    )
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get(device_id)
+    entry_id = getattr(device, "config_entry_id", None) if device else None
+    if entry_id is None and device is not None:
+        entry_id = device.primary_config_entry
+    if not entry_id:
+        raise HomeAssistantError(f"Device {device_id} not found")
 
-    entry = cast(
-        ConfigEntry,
-        config_entry,
-    )
+    config_entry = hass.config_entries.async_get_entry(entry_id)
+    if config_entry is None or config_entry.domain != DOMAIN:
+        raise HomeAssistantError(
+            f"Device {device_id} has no Ensto config entry"
+        )
+    if config_entry.state is not ConfigEntryState.LOADED:
+        raise HomeAssistantError(f"Device {device_id} is not loaded")
 
-    coordinator = entry.runtime_data
-    return coordinator, entry
+    coordinator = config_entry.runtime_data
+    return coordinator, config_entry
 
 async def register_device_services(
     hass: HomeAssistant,

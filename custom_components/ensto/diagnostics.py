@@ -7,7 +7,13 @@ import logging
 from typing import Any
 
 from homeassistant.components import bluetooth
-from homeassistant.components.bluetooth import BluetoothReachabilityIntent
+
+try:
+    from homeassistant.components.bluetooth import (
+        BluetoothReachabilityIntent,
+    )
+except ImportError:
+    BluetoothReachabilityIntent = None
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
