@@ -13,6 +13,20 @@ installable via the built-in Home Assistant Marketplace.
 - Services: `set_boost`, `set_vacation`, `get_information`
 - Diagnostics and system health support
 
+## Compatible thermostats
+
+The integration works with Ensto Bluetooth floor heating thermostats that
+use the same BLE interface. The following models are currently detected
+during discovery:
+
+- **Ensto ECO16BT-E** (advertises as `ECO16-BT`) — shown below
+- **Ensto ELTE6-BT**
+
+![Ensto ECO16BT-E floor heating thermostat](images/eco16bt-e.png)
+
+Other Ensto thermostats using the same Bluetooth interface may also work,
+but only the models above are recognized by the discovery flow.
+
 ## Installation
 
 ### Marketplace (Home Assistant 2026.11 or newer, recommended)
