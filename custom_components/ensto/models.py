@@ -49,6 +49,9 @@ class EnstoThermostatData:
     active_mode: int | None = None
     heating_power: float | None = None
     alarm: dict[str, Any] | None = None
+    floor_area: int | None = None
+    sensor_type_name: str | None = None
+    floor_sensor_offset: float | None = None
     target_temperature_min: float | None = None
     target_temperature_max: float | None = None
 
@@ -89,6 +92,9 @@ class EnstoThermostatData:
             "active_mode": self.active_mode,
             "heating_power": self.heating_power,
             "alarm": self.alarm,
+            "floor_area": self.floor_area,
+            "sensor_type_name": self.sensor_type_name,
+            "floor_sensor_offset": self.floor_sensor_offset,
             "target_temperature_min": self.target_temperature_min,
             "target_temperature_max": self.target_temperature_max,
             "relay_state": self.relay_state,

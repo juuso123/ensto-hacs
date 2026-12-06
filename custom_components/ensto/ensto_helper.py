@@ -387,6 +387,13 @@ async def get_heating_mode(client: BleakClient) -> dict[str, Any]:
     return result
 
 
+def parse_floor_area(data: bytes | bytearray) -> int:
+    """Decode the floor area to heat in square meters."""
+    validate_gatt_length(data, 2, FLOOR_AREA_UUID)
+    (area,) = struct.unpack("<H", data[:2])
+    return area
+
+
 async def get_sensor_dict(client: BleakClient) -> dict[str, Any]:
     """Read external sensor type."""
     byte_sequence = await client.read_gatt_char(SENSOR_TYPE_UUID)

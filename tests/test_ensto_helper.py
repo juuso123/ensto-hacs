@@ -615,3 +615,14 @@ class TestGetJsonDictExtraSections:
         assert result["settings"]["powerControlCycle"] == 60
         assert result["boost"]["boostEnabled"] is True
         assert result["boost"]["boostOffsetDegrees"] == 1.5
+
+
+class TestParseFloorArea:
+    """Test parse_floor_area."""
+
+    async def test_decodes_area(self) -> None:
+        assert ensto_helper.parse_floor_area(struct.pack("<H", 40)) == 40
+
+    async def test_short_payload_raises(self) -> None:
+        with pytest.raises(ValueError, match="expected at least 2"):
+            ensto_helper.parse_floor_area(b"\x28")

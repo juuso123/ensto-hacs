@@ -77,3 +77,39 @@ async def test_diagnostics_include_availability(
     assert diagnostics["availability"]["available"] is True
     assert diagnostics["availability"]["last_update_success"] is True
     assert diagnostics["availability"]["consecutive_failures"] == 0
+
+
+async def test_diagnostics_include_device_settings(
+    hass: HomeAssistant,
+) -> None:
+    """Diagnostics include floor area, sensor type, offset and temp limits."""
+    entry = await _setup_entry(hass)
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    device_data = diagnostics["device_data"]
+    assert device_data["floor_area"] is None
+    assert device_data["sensor_type_name"] is None
+    assert device_data["floor_sensor_offset"] is None
+    assert device_data["target_temperature_min"] is not None
+    assert device_data["target_temperature_max"] is not None
+
+
+async def test_diagnostics_include_populated_settings(
+    hass: HomeAssistant,
+) -> None:
+    """Populated settings values end up in the diagnostics dump."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.data.floor_area = 40
+    coordinator.data.sensor_type_name = "47kOhm"
+    coordinator.data.floor_sensor_offset = -0.8
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    device_data = diagnostics["device_data"]
+    assert device_data["floor_area"] == 40
+    assert device_data["sensor_type_name"] == "47kOhm"
+    assert device_data["floor_sensor_offset"] == -0.8
