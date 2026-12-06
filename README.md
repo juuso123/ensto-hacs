@@ -2,7 +2,7 @@
 
 Home Assistant custom integration for Ensto Bluetooth thermostats
 (ECO16-BT, ELTE6-BT and other Ensto thermostats using the same BLE interface),
-installable via [HACS](https://hacs.xyz).
+installable via the built-in Home Assistant Marketplace.
 
 ## Features
 
@@ -13,30 +13,86 @@ installable via [HACS](https://hacs.xyz).
 - Services: `set_boost`, `set_vacation`, `get_information`
 - Diagnostics and system health support
 
+## Compatible thermostats
+
+The integration works with Ensto Bluetooth floor heating thermostats that
+use the same BLE interface. The following models are currently detected
+during discovery:
+
+- **Ensto ECO16BT-E** (advertises as `ECO16-BT`) — shown below
+- **Ensto ELTE6-BT**
+
+<img src="images/eco16bt-e.jpg" width="160" alt="Ensto ECO16BT-E floor heating thermostat">
+
+Other Ensto thermostats using the same Bluetooth interface may also work,
+but only the models above are recognized by the discovery flow.
+
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 or newer, recommended)
 
-1. Add this repository to HACS as a custom repository:
-   `https://github.com/juuso123/ensto-hacs` (category: **Integration**).
-2. Install **Ensto** from HACS.
-3. Restart Home Assistant.
+Since Home Assistant 2026.11, the former HACS store is built into Home
+Assistant as the **Marketplace**. There is nothing to install; a separate
+HACS installation is no longer possible or needed on 2026.11 or newer.
+
+1. Go to **Settings → Marketplace**. The first time, read the community
+   content notice and select **I understand the risks and agree**.
+2. Select **Add from link** and enter
+   `https://github.com/juuso123/ensto-hacs`.
+   Adding a custom repository requires a one-time GitHub device sign-in.
+3. Open the **Ensto** card and select **Install**.
+4. You land straight in the setup flow — no restart needed for a new
+   install.
+
+Updates appear under **Settings → Updates** like other Home Assistant
+updates. Unlike new installs, updates require a restart afterwards; Home
+Assistant shows a repair letting you restart.
+
+### HACS (Home Assistant 2026.10 or older)
+
+On older Home Assistant versions, install via
+[HACS](https://hacs.xyz): add this repository as a custom repository
+(category **Integration**), select **Download**, and restart Home
+Assistant.
 
 ### Manual
 
-1. Copy the `custom_components/ensto` folder into the `custom_components`
-   folder of your Home Assistant configuration directory.
-2. Restart Home Assistant.
+1. Download the latest release and copy the contents of
+   `custom_components/ensto/` into the `custom_components/ensto/` folder of
+   your Home Assistant configuration directory, so the final layout is
+   `<config>/custom_components/ensto/manifest.json`.
+2. Restart Home Assistant: **Settings → System → Restart**.
+
+Home Assistant installs the Python requirements (`bleak`,
+`bleak-retry-connector`, and friends) automatically on startup.
+
+### Manual
+
+1. Download the latest release and copy the contents of
+   `custom_components/ensto/` into the `custom_components/ensto/` folder of
+   your Home Assistant configuration directory, so the final layout is
+   `<config>/custom_components/ensto/manifest.json`.
+2. Restart Home Assistant: **Settings → System → Restart**.
+
+Home Assistant installs the Python requirements (`bleak`,
+`bleak-retry-connector`, and friends) automatically on startup.
 
 ## Configuration
 
-1. Go to **Settings → Devices & Services**.
-2. Click **Add Integration** and select **Ensto**.
-3. Pick your thermostat from the discovered devices and enter its reset code.
+1. Make sure a Bluetooth adapter is working on the host (or an ESPHome
+   [Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html) is
+   within range of the thermostat).
+2. Put the thermostat into pairing mode: press the **BLE reset button** for
+   more than 0.5 seconds — the blue LED starts to blink in 0.5 second
+   periods. The thermostat only advertises itself to Home Assistant while
+   pairing mode is active.
+3. Go to **Settings → Devices & services**. Home Assistant shows a
+   discovered **Ensto** card — select **Configure** (or use **Add
+   Integration** → **Ensto**).
+4. Pick your thermostat from the discovered devices and enter its reset code.
 
-A Bluetooth adapter (or Bluetooth proxy within range) is required. The
-integration declares a dependency on the `bluetooth` integration and uses
-`bleak` with `bleak-retry-connector`.
+The integration declares a dependency on the `bluetooth` integration and
+uses `bleak` with `bleak-retry-connector`.
 
 ## Development
 
