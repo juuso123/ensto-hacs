@@ -441,6 +441,12 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     byte_sequence = await client.read_gatt_char(DATA_UUID)
     validate_gatt_length(byte_sequence, 20, DATA_UUID)
 
+    _LOGGER.debug(
+        "Real-time data raw (%s): %s",
+        client.address,
+        bytes(byte_sequence).hex(" "),
+    )
+
     # Target temperature: BYTE[0-1], uint16, range 50-500 → 5.0-50.0°C
     target_temp_raw, = struct.unpack("<H", byte_sequence[1:3])
     target_temperature = target_temp_raw * (50.0 / 500)
