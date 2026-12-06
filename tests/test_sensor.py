@@ -166,3 +166,64 @@ async def test_entities_linked_to_device(
     assert entries
     for entity_entry in entries:
         assert entity_entry.device_id == device.id
+
+
+async def _create_entry_with_data(
+    hass: HomeAssistant,
+    data: object,
+) -> MockConfigEntry:
+    """Create and set up a loaded Ensto config entry with given device data."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_RESET_CODE: RESET_CODE,
+        },
+        unique_id=NORMALIZED_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch_bluetooth_device(mock_ble_device()),
+        patch_api_get_data(data),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return entry
+
+
+async def test_heating_mode_sensor_reports_thermostat_mode(
+    hass: HomeAssistant,
+) -> None:
+    """Test the heating mode sensor reports the mode set on the thermostat."""
+    await _create_entry_with_data(hass, thermostat_data(heating_mode=1))
+
+    state = hass.states.get("sensor.kitchen_heating_mode")
+    assert state is not None
+    assert state.state == "floor"
+    assert state.attributes["device_class"] == "enum"
+    assert state.attributes["options"] == [
+        "floor",
+        "room",
+        "combination",
+        "power",
+        "force",
+    ]
+
+
+async def test_heating_mode_sensor_follows_thermostat(
+    hass: HomeAssistant,
+) -> None:
+    """Test the heating mode sensor follows the thermostat's mode value."""
+    await _create_entry_with_data(hass, thermostat_data(heating_mode=3))
+
+    assert hass.states.get("sensor.kitchen_heating_mode").state == "combination"
+
+
+async def test_heating_mode_sensor_unknown_value(
+    hass: HomeAssistant,
+) -> None:
+    """Test an unrecognized mode value reports unknown."""
+    await _create_entry_with_data(hass, thermostat_data(heating_mode=9))
+
+    assert hass.states.get("sensor.kitchen_heating_mode").state == "unknown"

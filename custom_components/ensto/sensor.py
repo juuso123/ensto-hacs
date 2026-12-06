@@ -25,8 +25,10 @@ except ImportError:
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
 
+from .const import HEATING_MODES
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .ensto_sensors import (
+    EnstoBluetoothThermostatHeatingModeSensor,
     EnstoBluetoothThermostatSensor,
     EnstoSensor,
 )
@@ -101,6 +103,13 @@ SENSOR_DESCRIPTIONS: dict[EnstoSensor, SensorEntityDescription] = {
         has_entity_name=True,
         name="Energy current hour",
     ),
+    EnstoSensor.HEATING_MODE: SensorEntityDescription(
+        key=EnstoSensor.HEATING_MODE,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(HEATING_MODES),
+        has_entity_name=True,
+        name="Heating mode",
+    ),
 }
 
 
@@ -112,7 +121,13 @@ async def async_setup_entry(
     """Set up the Ensto sensors."""
     coordinator = entry.runtime_data
 
-    async_add_entities(
-        EnstoBluetoothThermostatSensor(coordinator, description)
-        for description in SENSOR_DESCRIPTIONS.values()
-    )
+    entities = []
+    for description in SENSOR_DESCRIPTIONS.values():
+        if description.key == EnstoSensor.HEATING_MODE:
+            entities.append(
+                EnstoBluetoothThermostatHeatingModeSensor(coordinator, description)
+            )
+        else:
+            entities.append(EnstoBluetoothThermostatSensor(coordinator, description))
+
+    async_add_entities(entities)

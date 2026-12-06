@@ -8,6 +8,7 @@ from homeassistant.components.sensor import SensorEntity, SensorEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .const import MODE_BY_VALUE
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .models import (
     EnstoThermostatBoostData,
@@ -33,6 +34,7 @@ class EnstoSensor(StrEnum):
     KILO_WATT_HOURS_LAST_12_MONTHS = "kwh_last_12_months"
     CALENDAR = "calendar"
     VACATION = "vacation"
+    HEATING_MODE = "heating_mode"
 
 class EnstoEntityMixin:
     """Shared logic for Ensto thermostat entities."""
@@ -68,6 +70,19 @@ class EnstoBluetoothThermostatSensor(EnstoEntityMixin, CoordinatorEntity, Sensor
             return None
 
         return getattr(data, self.entity_description.key, None)
+
+
+class EnstoBluetoothThermostatHeatingModeSensor(EnstoBluetoothThermostatSensor):
+    """Read-only sensor reporting the heating mode set on the thermostat."""
+
+    @property
+    def state(self):
+        """Return the heating mode name from the thermostat."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None:
+            return None
+
+        return MODE_BY_VALUE.get(data.heating_mode)
 
     # =========================================================================
     # ENERGY SENSOR ENHANCEMENTS
