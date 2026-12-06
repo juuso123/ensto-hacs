@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import struct
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -480,3 +480,138 @@ class TestReadGattValidation:
     async def test_invalid_timeout_raises(self) -> None:
         with pytest.raises(ValueError, match="timeout"):
             await ensto_helper.read_gatt(MagicMock(), "uuid", timeout=0)
+
+
+class TestGetSettingsDict:
+    """Test get_settings_dict and its readers."""
+
+    async def test_reads_all_settings(self) -> None:
+        reads = {
+            ensto_helper.DAYLIGHT_SAVING_UUID: bytes(
+                [1, 0] + list(struct.pack("<hhh", 1, 1, 120))
+            ),
+            ensto_helper.POWER_CONTROL_CYCLE_UUID: b"\x3c",
+            ensto_helper.CHILD_LOCK_UUID: struct.pack("<BH", 1, 4321),
+            ensto_helper.LED_BRIGHTNESS_UUID: bytes([50, 60, 70]),
+            ensto_helper.ENERGY_UNIT_UUID: struct.pack("<BBH", 1, 0, 120),
+            ensto_helper.ALARM_CODE_UUID: b"\x24",
+            ensto_helper.MASTER_CONTROL_UUID: bytes([1, 2]),
+        }
+        client = _client_with_reads(reads)
+
+        result = await ensto_helper.get_settings_dict(client)
+
+        assert result["daylightSaving"] == {
+            "enabled": True,
+            "winterToSummerOffsetHours": 1,
+            "summerToWinterOffsetHours": 1,
+            "timezoneOffsetMinutes": 120,
+        }
+        assert result["powerControlCycle"] == 60
+        assert result["childLock"] == {"enabled": True, "lockValue": 4321}
+        assert result["ledBrightness"] == {"red": 50, "green": 60, "blue": 70}
+        assert result["energyUnit"] == {"currency": 1, "price": 1.2}
+        assert result["alarmCode"] == {
+            "code": 0x24,
+            "alarms": ["high_limit", "floor_sensor_missing"],
+        }
+        assert result["masterControl"] == {"state": 1, "slaveCount": 2}
+
+    async def test_no_alarms(self) -> None:
+        client = _client_with_reads({ensto_helper.ALARM_CODE_UUID: b"\x00"})
+
+        result = await ensto_helper.get_alarm_code_dict(client)
+
+        assert result == {"code": 0, "alarms": []}
+
+    async def test_failed_read_returns_none(self) -> None:
+        client = MagicMock()
+        client.read_gatt_char = AsyncMock(side_effect=OSError("gone"))
+
+        result = await ensto_helper.get_settings_dict(client)
+
+        assert result["daylightSaving"] is None
+        assert result["powerControlCycle"] is None
+        assert result["childLock"] is None
+        assert result["ledBrightness"] is None
+        assert result["energyUnit"] is None
+        assert result["alarmCode"] is None
+        assert result["masterControl"] is None
+
+
+class TestGetJsonDictExtraSections:
+    """Test the settings and boost sections in get_json_dict."""
+
+    async def test_includes_settings_and_boost(self) -> None:
+        payload = bytearray(20)
+        payload[1:3] = struct.pack("<H", 250)
+        payload[4:6] = struct.pack("<h", 200)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        reads = {
+            ensto_helper.DEVICE_NAME_UUID: b"Kitchen\x00",
+            ensto_helper.DATA_UUID: bytes(payload),
+            ensto_helper.CALENDAR_MODE_UUID: b"\x01",
+            ensto_helper.BOOST_UUID: struct.pack(
+                "<bhHBH", 1, 150, 0, 30, 60
+            ),
+            ensto_helper.DAYLIGHT_SAVING_UUID: bytes(8),
+            ensto_helper.POWER_CONTROL_CYCLE_UUID: b"\x3c",
+            ensto_helper.CHILD_LOCK_UUID: bytes(3),
+            ensto_helper.LED_BRIGHTNESS_UUID: bytes([50, 50, 50]),
+            ensto_helper.ENERGY_UNIT_UUID: struct.pack("<BBH", 1, 0, 120),
+            ensto_helper.ALARM_CODE_UUID: b"\x00",
+            ensto_helper.MASTER_CONTROL_UUID: bytes([1, 0]),
+        }
+        client = _client_with_reads(reads)
+
+        with (
+            patch.object(
+                ensto_helper,
+                "get_datetime",
+                new=AsyncMock(
+                    return_value=datetime(2026, 12, 6, 9, 8, 6)
+                ),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_monitoring_dict",
+                new=AsyncMock(return_value={}),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_realtime_power_dict",
+                new=AsyncMock(return_value=[]),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_vacation_dict",
+                new=AsyncMock(return_value={}),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_information_dict",
+                new=AsyncMock(return_value={}),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_calibration_dict",
+                new=AsyncMock(return_value={}),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_calendar_name",
+                new=AsyncMock(return_value="Program 1"),
+            ),
+            patch.object(
+                ensto_helper,
+                "get_calendar_day_dict",
+                new=AsyncMock(return_value={"days": []}),
+            ),
+        ):
+            result = await ensto_helper.get_json_dict(client)
+
+        assert result["settings"]["alarmCode"] == {"code": 0, "alarms": []}
+        assert result["settings"]["powerControlCycle"] == 60
+        assert result["boost"]["boostEnabled"] is True
+        assert result["boost"]["boostOffsetDegrees"] == 1.5

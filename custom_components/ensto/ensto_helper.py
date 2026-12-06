@@ -35,6 +35,12 @@ DATE_TIME_UUID = "b43f918a-b084-45c8-9b60-df648c4a4a1e"
 DAYLIGHT_SAVING_UUID = "e4f66642-ed89-4c73-be57-2158c225bbde"
 HEATING_MODE_UUID = "4eb1d6a2-19e0-4809-ba55-4a94e7d9b763"
 CALIBRATION_UUID = "1eca4351-b264-4db6-9c59-af4341d6ce69"
+POWER_CONTROL_CYCLE_UUID = "2cdb1af8-3f3d-4504-b56e-69a2532bc0b8"
+CHILD_LOCK_UUID = "6e3064e2-d9a5-4ca0-9d14-017c59627330"
+LED_BRIGHTNESS_UUID = "0bee30ff-ed95-4747-bf1b-01a60f5ff4fc"
+ENERGY_UNIT_UUID = "ccf1fe7b-d928-45b1-abba-7a915f2f0c64"
+ALARM_CODE_UUID = "644b0534-cdc5-4538-8ba5-1408df8849d4"
+MASTER_CONTROL_UUID = "cbcc825b-5841-4852-a4f7-e33f539d4f72"
 
 # Characteristics used for writes
 FACTORY_RESET_ID_UUID = "f366dddb-ebe2-43ee-83c0-472ded74c8fa"
@@ -1044,6 +1050,156 @@ async def get_calendar_mode(client: BleakClient) -> int:
     return calendar_mode_bytes[0]
 
 
+ALARM_FLAGS = {
+    0x01: "sensor_fault",
+    0x02: "low_limit",
+    0x04: "high_limit",
+    0x08: "invalid_vacation",
+    0x10: "invalid_calendar",
+    0x20: "floor_sensor_missing",
+    0x40: "floor_sensor_broken",
+    0x80: "room_sensor_missing",
+}
+
+
+async def get_daylight_saving_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the day-light saving configuration."""
+    dst_bytes = await client.read_gatt_char(DAYLIGHT_SAVING_UUID)
+    validate_gatt_length(dst_bytes, 8, DAYLIGHT_SAVING_UUID)
+
+    (winter_to_summer,) = struct.unpack("<h", dst_bytes[2:4])
+    (summer_to_winter,) = struct.unpack("<h", dst_bytes[4:6])
+    (timezone_offset,) = struct.unpack("<h", dst_bytes[6:8])
+
+    result = {
+        "enabled": bool(dst_bytes[0]),
+        "winterToSummerOffsetHours": winter_to_summer,
+        "summerToWinterOffsetHours": summer_to_winter,
+        "timezoneOffsetMinutes": timezone_offset,
+    }
+
+    _LOGGER.debug("Daylight saving: %s", result)
+    return result
+
+
+async def get_power_control_cycle(client: BleakClient) -> int:
+    """Read the power control cycle in minutes (30-180)."""
+    cycle_bytes = await client.read_gatt_char(POWER_CONTROL_CYCLE_UUID)
+    validate_gatt_length(cycle_bytes, 1, POWER_CONTROL_CYCLE_UUID)
+
+    return cycle_bytes[0]
+
+
+async def get_child_lock_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the child lock state (application memory register)."""
+    lock_bytes = await client.read_gatt_char(CHILD_LOCK_UUID)
+    validate_gatt_length(lock_bytes, 3, CHILD_LOCK_UUID)
+
+    (lock_value,) = struct.unpack("<H", lock_bytes[1:3])
+
+    result = {
+        "enabled": bool(lock_bytes[0]),
+        "lockValue": lock_value,
+    }
+
+    _LOGGER.debug("Child lock: %s", result)
+    return result
+
+
+async def get_led_brightness_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the LED brightness values (0-100 per channel)."""
+    led_bytes = await client.read_gatt_char(LED_BRIGHTNESS_UUID)
+    validate_gatt_length(led_bytes, 3, LED_BRIGHTNESS_UUID)
+
+    result = {
+        "red": led_bytes[0],
+        "green": led_bytes[1],
+        "blue": led_bytes[2],
+    }
+
+    _LOGGER.debug("LED brightness: %s", result)
+    return result
+
+
+async def get_energy_unit_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the application-stored energy unit and price."""
+    unit_bytes = await client.read_gatt_char(ENERGY_UNIT_UUID)
+    validate_gatt_length(unit_bytes, 4, ENERGY_UNIT_UUID)
+
+    (price,) = struct.unpack("<H", unit_bytes[2:4])
+
+    result = {
+        "currency": unit_bytes[0],
+        "price": price / 100,
+    }
+
+    _LOGGER.debug("Energy unit: %s", result)
+    return result
+
+
+async def get_alarm_code_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the active alarm code bitmask and decoded alarm names."""
+    alarm_bytes = await client.read_gatt_char(ALARM_CODE_UUID)
+    validate_gatt_length(alarm_bytes, 1, ALARM_CODE_UUID)
+
+    code = alarm_bytes[0]
+
+    result = {
+        "code": code,
+        "alarms": [
+            name
+            for flag, name in ALARM_FLAGS.items()
+            if code & flag
+        ],
+    }
+
+    _LOGGER.debug("Alarm code: %s", result)
+    return result
+
+
+async def get_master_control_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the master/slave operation state."""
+    master_bytes = await client.read_gatt_char(MASTER_CONTROL_UUID)
+    validate_gatt_length(master_bytes, 2, MASTER_CONTROL_UUID)
+
+    result = {
+        "state": master_bytes[0],
+        "slaveCount": master_bytes[1],
+    }
+
+    _LOGGER.debug("Master control: %s", result)
+    return result
+
+
+async def get_settings_dict(client: BleakClient) -> dict[str, Any]:
+    """Read additional device settings, best-effort per characteristic."""
+
+    async def _optional(reader, key):
+        try:
+            return await reader(client)
+        except Exception as err:
+            _LOGGER.warning("Optional read failed (%s): %s", key, err)
+            return None
+
+    return {
+        "daylightSaving": await _optional(
+            get_daylight_saving_dict, "daylightSaving"
+        ),
+        "powerControlCycle": await _optional(
+            get_power_control_cycle, "powerControlCycle"
+        ),
+        "childLock": await _optional(get_child_lock_dict, "childLock"),
+        "ledBrightness": await _optional(
+            get_led_brightness_dict, "ledBrightness"
+        ),
+        "energyUnit": await _optional(get_energy_unit_dict, "energyUnit"),
+        "alarmCode": await _optional(get_alarm_code_dict, "alarmCode"),
+        "masterControl": await _optional(
+            get_master_control_dict, "masterControl"
+        ),
+    }
+
+
 async def get_device_name(client: BleakClient) -> str:
     """Read device name from GATT characteristic.
 
@@ -1086,9 +1242,19 @@ async def get_json_dict(client: BleakClient) -> dict[str, Any]:
         date_time,
     )
 
+    settings_json_dict = await get_settings_dict(client)
+
+    try:
+        boost_json_dict = await get_boost_dict(client)
+    except (BleakError, OSError, ValueError) as err:
+        _LOGGER.warning("Boost read failed: %s", err)
+        boost_json_dict = None
+
     result = {
         "information": information_json_dict,
         "realtime": real_time_json_dict,
+        "settings": settings_json_dict,
+        "boost": boost_json_dict,
         "vacation": vacation_json_dict,
         "calendar": {
             "mode": calendar_mode,
