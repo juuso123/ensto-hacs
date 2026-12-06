@@ -437,6 +437,7 @@ class EnstoApi:
             room_temperature=real_time.get("roomTemperature"),
             floor_temperature=real_time.get("floorTemperature"),
             target_temperature=real_time.get("targetTemperature"),
+            heating_mode=real_time.get("heatingMode"),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
             boost=boost_data,

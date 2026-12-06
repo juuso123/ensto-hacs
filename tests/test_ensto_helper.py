@@ -117,6 +117,7 @@ class TestGetRealTimeDict:
         payload[4:6] = struct.pack("<h", 200)
         payload[6:8] = struct.pack("<h", 400)
         payload[8] = 1
+        payload[14] = 2
         payload[15] = 1
         payload[16:18] = struct.pack("<H", 60)
         payload[18:20] = struct.pack("<H", 30)
@@ -128,6 +129,7 @@ class TestGetRealTimeDict:
         assert result["roomTemperature"] == 20.0
         assert result["floorTemperature"] == 40.0
         assert result["heat"] is True
+        assert result["heatingMode"] == 2
         assert result["boostEnabled"] is True
         assert result["boostSetpointMinutes"] == 60
         assert result["boostRemainingMinutes"] == 30

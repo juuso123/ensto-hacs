@@ -30,7 +30,7 @@ from .conftest import (
 climate = importlib.import_module("custom_components.ensto.climate")
 
 
-async def _setup_entry(hass) -> object:
+async def _setup_entry(hass, data=None) -> object:
     """Set up an Ensto config entry with mocked bluetooth and API."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -43,7 +43,7 @@ async def _setup_entry(hass) -> object:
     )
     entry.add_to_hass(hass)
     with patch_bluetooth_device(mock_ble_device()), patch_api_get_data(
-        thermostat_data()
+        data or thermostat_data()
     ):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -64,6 +64,34 @@ async def test_climate_entity_created(hass) -> None:
     assert state is not None
     assert state.state == "heat"
     assert state.attributes["hvac_modes"] == ["heat"]
+    assert state.attributes["current_temperature"] == 20.5
+
+
+async def test_current_temperature_follows_floor_heating_mode(hass) -> None:
+    """Test floor heating mode reports the floor sensor temperature."""
+    await _setup_entry(hass, thermostat_data(heating_mode=1))
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == 30.0
+
+
+async def test_current_temperature_follows_room_heating_mode(hass) -> None:
+    """Test room heating mode reports the room sensor temperature."""
+    await _setup_entry(hass, thermostat_data(heating_mode=2))
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == 20.5
+
+
+async def test_current_temperature_falls_back_to_room_when_floor_missing(
+    hass,
+) -> None:
+    """Test floor mode falls back to room temperature without a floor reading."""
+    await _setup_entry(
+        hass, thermostat_data(heating_mode=1, floor_temperature=None)
+    )
+
+    state = _climate(hass)
     assert state.attributes["current_temperature"] == 20.5
 
 

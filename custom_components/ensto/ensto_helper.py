@@ -458,6 +458,9 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     if active_relay_state not in (0, 1):
         raise ValueError(f"Invalid relay state: {active_relay_state}")
 
+    # Active heating mode: BYTE[13], 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force
+    active_heating_mode = byte_sequence[14]
+
     # Boost mode: BYTE[14], 0=disable, 1=enable
     boost_mode_enabled = byte_sequence[15]
     if boost_mode_enabled not in (0, 1):
@@ -474,6 +477,7 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
         "targetTemperature": round(target_temperature, 2),
         "floorTemperature": round(floor_temperature, 2),
         "heat": bool(active_relay_state),
+        "heatingMode": active_heating_mode,
         "boostEnabled": bool(boost_mode_enabled),
         "boostSetpointMinutes": boost_setpoint_minutes,
         "boostRemainingMinutes": boost_remaining_minutes,

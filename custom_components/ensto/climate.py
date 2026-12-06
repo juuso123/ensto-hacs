@@ -26,6 +26,7 @@ from .coordinator import EnstoBluetoothDeviceCoordinator
 
 BOOST_DURATION_FALLBACK_MINUTES = 30
 PRESET_VACATION = "vacation"
+HEATING_MODE_FLOOR = 1
 
 _SUPPORTS_NATIVE_TEMPERATURE = hasattr(
     ClimateEntity, "native_temperature_unit"
@@ -74,15 +75,26 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
 
         @property
         def native_current_temperature(self) -> float | None:
-            """Return the room temperature measured by the thermostat."""
-            return self.coordinator.data.room_temperature
+            """Return the temperature the thermostat regulates by."""
+            return self._measured_temperature
 
     else:
 
         @property
         def current_temperature(self) -> float | None:
-            """Return the room temperature measured by the thermostat."""
-            return self.coordinator.data.room_temperature
+            """Return the temperature the thermostat regulates by."""
+            return self._measured_temperature
+
+    @property
+    def _measured_temperature(self) -> float | None:
+        """Return the sensor temperature matching the active heating mode."""
+        data = self.coordinator.data
+        if (
+            data.heating_mode == HEATING_MODE_FLOOR
+            and data.floor_temperature is not None
+        ):
+            return data.floor_temperature
+        return data.room_temperature
 
     @property
     def hvac_mode(self) -> HVACMode:
