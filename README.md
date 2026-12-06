@@ -7,6 +7,13 @@ installable via the built-in Home Assistant Marketplace.
 ## Features
 
 - Bluetooth Low Energy connection to supported Ensto thermostats
+- Climate entity for each thermostat:
+  - Current temperature follows the thermostat's active heating mode —
+    the floor sensor in floor mode, the room sensor otherwise
+  - Boost and vacation functions exposed as presets
+  - Heating/idle action from the thermostat relay state
+  - Optional external temperature and humidity sensors can replace the
+    thermostat's own room reading
 - Sensors: room temperature, floor temperature, target temperature, signal
   strength, energy today
 - Binary sensors: relay state, boost, calendar, vacation
@@ -66,17 +73,6 @@ Assistant.
 Home Assistant installs the Python requirements (`bleak`,
 `bleak-retry-connector`, and friends) automatically on startup.
 
-### Manual
-
-1. Download the latest release and copy the contents of
-   `custom_components/ensto/` into the `custom_components/ensto/` folder of
-   your Home Assistant configuration directory, so the final layout is
-   `<config>/custom_components/ensto/manifest.json`.
-2. Restart Home Assistant: **Settings → System → Restart**.
-
-Home Assistant installs the Python requirements (`bleak`,
-`bleak-retry-connector`, and friends) automatically on startup.
-
 ## Configuration
 
 1. Make sure a Bluetooth adapter is working on the host (or an ESPHome
@@ -93,6 +89,41 @@ Home Assistant installs the Python requirements (`bleak`,
 
 The integration declares a dependency on the `bluetooth` integration and
 uses `bleak` with `bleak-retry-connector`.
+
+## Climate entity
+
+Each thermostat gets a climate entity named after the device (for example
+`climate.kitchen`). The thermostat's own functions are used wherever
+possible:
+
+- **Presets** map to the thermostat's boost and vacation functions:
+  **Boost** activates boost with the default offset and duration,
+  **Vacation** activates the vacation period stored on the thermostat,
+  and **None** turns both off.
+- **Current temperature** follows the thermostat's active heating mode:
+  the floor sensor temperature in floor mode, the room sensor temperature
+  otherwise. The heating/idle state is read from the thermostat relay.
+- Extra attributes expose the thermostat's own settings: target, floor
+  temperature, boost remaining time/setpoint/offset, vacation period, and
+  calendar state.
+
+## External temperature and humidity sensors
+
+If the thermostat is placed where its built-in reading is not ideal (for
+example behind a cabinet), you can use external sensor entities instead:
+
+1. Select the thermostat and choose **Configure**.
+2. Pick an external room temperature sensor (any sensor with device class
+   `temperature`) and optionally an external humidity sensor (device class
+   `humidity`).
+3. Save — the integration reloads and the climate entity now reports the
+   external readings.
+
+While the external sensor is unavailable, the climate entity automatically
+falls back to the thermostat's own reading. Temperature sensors reporting
+in °F are converted to °C. Note that the external sensor changes only what
+Home Assistant displays; the thermostat itself always controls by its own
+sensors.
 
 ## Development
 
