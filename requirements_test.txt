@@ -5,8 +5,9 @@ python-dateutil>=2.8.2
 sensor-state-data>=0.3.1
 
 # Tests
-# 0.13.205 pins homeassistant==2025.1.4 (requires Python 3.12)
-pytest-homeassistant-custom-component==0.13.205
-# Not bundled by pytest-homeassistant-custom-component; needed by
-# homeassistant.components.bluetooth -> usb -> serial
-pyserial>=3.5
+pytest-homeassistant-custom-component
+
+# Component requirements not bundled by pytest-homeassistant-custom-component;
+# needed by homeassistant.components.bluetooth -> usb
+aiousbwatcher
+pyserial
