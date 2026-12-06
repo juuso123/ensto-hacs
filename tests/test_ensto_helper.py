@@ -108,6 +108,36 @@ class TestCreateBoostByteArray:
             )
 
 
+class TestSetHeatingMode:
+    """Test set_heating_mode."""
+
+    async def test_writes_pairing_and_mode_byte(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_heating_mode(
+            client,
+            reset_code=bytes([1, 2, 3, 4]),
+            heating_mode=3,
+        )
+
+        assert result is True
+        calls = client.write_gatt_char.call_args_list
+        assert len(calls) == 2
+        written_uuid, written_payload = calls[1].args
+        assert written_uuid == ensto_helper.HEATING_MODE_UUID
+        assert bytes(written_payload) == b"\x03"
+
+    async def test_invalid_mode_raises(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="Invalid heating mode"):
+            await ensto_helper.set_heating_mode(
+                client,
+                bytes([1, 2, 3, 4]),
+                6,
+            )
+
+
 class TestGetRealTimeDict:
     """Test get_real_time_dict."""
 

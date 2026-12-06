@@ -1160,3 +1160,37 @@ async def set_vacation(
     )
 
     return True
+
+
+async def set_heating_mode(
+    client: BleakClient,
+    reset_code: bytes,
+    heating_mode: int,
+) -> bool:
+    """Set the heating mode on the device.
+
+    Args:
+        client: Connected BLE client
+        reset_code: Factory reset code for pairing
+        heating_mode: 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force
+
+    The device silently switches to power mode on invalid values, so the
+    mode is validated before writing.
+    """
+    if heating_mode not in (1, 2, 3, 4, 5):
+        raise ValueError(
+            f"Invalid heating mode: {heating_mode} "
+            "(expected 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force)"
+        )
+
+    # Pairing: write factory reset ID before heating mode data
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, HEATING_MODE_UUID, bytes([heating_mode]))
+
+    _LOGGER.info(
+        "Set heating mode to %s on %s",
+        heating_mode,
+        client.address,
+    )
+
+    return True
