@@ -12,6 +12,17 @@ CONF_TEMPERATURE_OFFSET: Final = "temperature_offset"
 # Options
 CONF_EXTERNAL_TEMP_ENTITY: Final = "external_temperature_entity"
 CONF_EXTERNAL_HUMIDITY_ENTITY: Final = "external_humidity_entity"
+CONF_HEATING_MODE: Final = "heating_mode"
+
+# Heating modes (thermostat heating mode setting)
+HEATING_MODES: Final = {
+    "floor": 1,
+    "room": 2,
+    "combination": 3,
+    "power": 4,
+    "force": 5,
+}
+MODE_BY_VALUE: Final = {value: key for key, value in HEATING_MODES.items()}
 
 # State persistence keys (stored in config_entry.data)
 CONF_CONNECTED: Final = "connected"

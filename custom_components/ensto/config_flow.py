@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
 import voluptuous as vol
@@ -22,11 +23,15 @@ import voluptuous as vol
 from .const import (
     CONF_EXTERNAL_HUMIDITY_ENTITY,
     CONF_EXTERNAL_TEMP_ENTITY,
+    CONF_HEATING_MODE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
     ENSTO_MANUFACTURER_ID,
+    HEATING_MODES,
+    MODE_BY_VALUE,
 )
+from .ensto_api import EnstoError
 from .models import DiscoveryInfo
 
 _LOGGER = logging.getLogger(__name__)
@@ -194,15 +199,16 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
 class OptionsFlowHandler(OptionsFlow):
     """Handle the options flow for the component."""
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Show options form."""
-        if user_input is not None:
-            # The flow manager applies this to config_entry.options itself.
-            return self.async_create_entry(title="", data=user_input)
+    def _current_heating_mode(self) -> str | None:
+        """Return the heating mode currently active on the thermostat."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None or coordinator.data is None:
+            return None
+        return MODE_BY_VALUE.get(coordinator.data.heating_mode)
 
-        schema = vol.Schema(
+    def _options_schema(self) -> vol.Schema:
+        """Build the options form schema."""
+        return vol.Schema(
             {
                 vol.Optional(
                     CONF_TEMPERATURE_OFFSET,
@@ -210,6 +216,17 @@ class OptionsFlowHandler(OptionsFlow):
                         CONF_TEMPERATURE_OFFSET, DEFAULT_TEMPERATURE_OFFSET
                     ),
                 ): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
+                vol.Optional(
+                    CONF_HEATING_MODE,
+                    description={"suggested_value": self._current_heating_mode()},
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[
+                            selector.SelectOptionDict(value=value, label=value.capitalize())
+                            for value in HEATING_MODES
+                        ]
+                    )
+                ),
                 vol.Optional(
                     CONF_EXTERNAL_TEMP_ENTITY,
                     description={
@@ -239,4 +256,37 @@ class OptionsFlowHandler(OptionsFlow):
             }
         )
 
-        return self.async_show_form(step_id="init", data_schema=schema)
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show options form."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            new_mode = user_input.pop(CONF_HEATING_MODE, None)
+            if new_mode is not None and new_mode != self._current_heating_mode():
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if coordinator is None:
+                    errors["base"] = "cannot_set_heating_mode"
+                else:
+                    try:
+                        await coordinator.async_perform_action(
+                            "set_heating_mode",
+                            HEATING_MODES[new_mode],
+                        )
+                    except (EnstoError, HomeAssistantError) as err:
+                        _LOGGER.warning(
+                            "Could not set heating mode for %s: %s",
+                            self.config_entry.title,
+                            err,
+                        )
+                        errors["base"] = "cannot_set_heating_mode"
+            if not errors:
+                # The flow manager applies this to config_entry.options itself.
+                return self.async_create_entry(title="", data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self._options_schema(),
+            errors=errors,
+        )

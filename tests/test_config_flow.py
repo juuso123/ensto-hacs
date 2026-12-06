@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -14,14 +15,25 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
 from custom_components.ensto.const import (
+    CONF_HEATING_MODE,
+    CONF_RESET_CODE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
     ENSTO_MANUFACTURER_ID,
 )
+from custom_components.ensto.ensto_api import EnstoError
 
-ADDRESS = "AA:BB:CC:DD:EE:FF"
-NORMALIZED_ADDRESS = "aa:bb:cc:dd:ee:ff"
+from .conftest import (
+    ADDRESS,
+    NORMALIZED_ADDRESS,
+    RESET_CODE,
+    mock_ble_device,
+    patch_api_get_data,
+    patch_bluetooth_device,
+    thermostat_data,
+)
+
 DEVICE_NAME = "Living room"
 PAIRING_MANUFACTURER_DATA = {ENSTO_MANUFACTURER_ID: b"ELTE6-BT;1;1;"}
 
@@ -254,3 +266,102 @@ async def test_options_flow_defaults_to_default_offset(
     )
     default = key.default() if callable(key.default) else key.default
     assert default == DEFAULT_TEMPERATURE_OFFSET
+
+
+async def _setup_loaded_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Set up a loaded Ensto entry with mocked device data."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=NORMALIZED_ADDRESS,
+        data={CONF_ADDRESS: ADDRESS, CONF_RESET_CODE: RESET_CODE},
+        options={},
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch_bluetooth_device(mock_ble_device()),
+        patch_api_get_data(thermostat_data(heating_mode=1)),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    return entry
+
+
+def _heating_mode_key(result: dict[str, Any]) -> Any:
+    """Find the heating mode marker in an options flow schema."""
+    return next(
+        key
+        for key in result["data_schema"].schema
+        if getattr(key, "schema", None) == CONF_HEATING_MODE
+    )
+
+
+async def test_options_flow_suggests_current_heating_mode(
+    hass: HomeAssistant,
+) -> None:
+    """Test the options form suggests the mode active on the thermostat."""
+    entry = await _setup_loaded_entry(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+
+    key = _heating_mode_key(result)
+    assert key.description["suggested_value"] == "floor"
+
+
+async def test_options_flow_sets_heating_mode(hass: HomeAssistant) -> None:
+    """Test choosing a new heating mode writes it to the thermostat."""
+    entry = await _setup_loaded_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.async_perform_action = AsyncMock()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_HEATING_MODE: "room"},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    coordinator.async_perform_action.assert_awaited_once_with(
+        "set_heating_mode", 2
+    )
+    assert CONF_HEATING_MODE not in entry.options
+
+
+async def test_options_flow_skips_write_for_current_mode(
+    hass: HomeAssistant,
+) -> None:
+    """Test no write happens when the selected mode is already active."""
+    entry = await _setup_loaded_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.async_perform_action = AsyncMock()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_HEATING_MODE: "floor"},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    coordinator.async_perform_action.assert_not_awaited()
+
+
+async def test_options_flow_heating_mode_write_error(
+    hass: HomeAssistant,
+) -> None:
+    """Test a failed write shows an error and saves nothing."""
+    entry = await _setup_loaded_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.async_perform_action = AsyncMock(side_effect=EnstoError("boom"))
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_HEATING_MODE: "room"},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_set_heating_mode"}

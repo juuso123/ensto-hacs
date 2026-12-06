@@ -28,11 +28,15 @@
         "title": "Ensto: Configuration options",
         "data": {
           "temperature_offset": "Default boost offset degrees",
+          "heating_mode": "Heating mode",
           "external_temperature_entity": "External room temperature sensor",
           "external_humidity_entity": "External humidity sensor"
         },
         "description": "Set the options for the thermostat"
       }
+    },
+    "error": {
+      "cannot_set_heating_mode": "Could not set the heating mode on the thermostat. Make sure it is connected and try again."
     }
   },
   "services": {

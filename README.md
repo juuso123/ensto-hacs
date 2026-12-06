@@ -15,8 +15,8 @@ installable via the built-in Home Assistant Marketplace.
   - Read-only target temperature with limits from the thermostat
   - Optional external temperature and humidity sensors can replace the
     thermostat's own room reading
-- Select entity to change the thermostat's heating mode (floor, room,
-  combination, power, force)
+- Heating mode (floor, room, combination, power, force) changed from the
+  integration options
 - Sensors: room temperature, floor temperature, target temperature, signal
   strength, energy today
 - Binary sensors: relay state, boost, calendar, vacation
@@ -116,9 +116,9 @@ possible:
 
 ### Heating mode
 
-Each thermostat also gets a **Heating mode** select entity (for example
-`select.kitchen_heating_mode`) that maps directly to the thermostat's own
-heating mode setting:
+The thermostat's own heating mode setting is changed from the integration
+options: select the thermostat, choose **Configure**, and pick the mode
+under **Heating mode**:
 
 - `floor` — regulates by the floor sensor
 - `room` — regulates by the room sensor
@@ -126,9 +126,11 @@ heating mode setting:
 - `power` — regulates by output percentage
 - `force` — forces the output to a fixed percentage
 
-Changing the option writes the new mode to the thermostat immediately.
-Use the `ensto.get_information` service to read back the active heating
-mode and other device details.
+The dropdown shows the mode currently active on the thermostat. Choosing
+a different mode writes it to the thermostat immediately; if the write
+fails (for example the thermostat is out of range), an error is shown and
+nothing is saved. Use the `ensto.get_information` service to read back the
+active heating mode and other device details.
 
 ## External temperature and humidity sensors
 
