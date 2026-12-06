@@ -227,3 +227,39 @@ async def test_heating_mode_sensor_unknown_value(
     await _create_entry_with_data(hass, thermostat_data(heating_mode=9))
 
     assert hass.states.get("sensor.kitchen_heating_mode").state == "unknown"
+
+
+async def test_output_percentage_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Test the target and potentiometer percentage sensors."""
+    await _create_entry_with_data(
+        hass,
+        thermostat_data(target_percentage=75, potentiometer_percentage=42),
+    )
+
+    target = hass.states.get("sensor.kitchen_target_percentage")
+    assert target is not None
+    assert float(target.state) == 75
+    assert target.attributes["unit_of_measurement"] == "%"
+    assert target.attributes["state_class"] == "measurement"
+
+    potentiometer = hass.states.get("sensor.kitchen_potentiometer_percentage")
+    assert potentiometer is not None
+    assert float(potentiometer.state) == 42
+
+
+async def test_output_percentage_sensors_unavailable_when_missing(
+    hass: HomeAssistant,
+) -> None:
+    """The percentage sensors are unavailable when the device omits them."""
+    await _create_entry_with_data(
+        hass,
+        thermostat_data(target_percentage=None, potentiometer_percentage=None),
+    )
+
+    assert hass.states.get("sensor.kitchen_target_percentage").state == "unavailable"
+    assert (
+        hass.states.get("sensor.kitchen_potentiometer_percentage").state
+        == "unavailable"
+    )

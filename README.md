@@ -17,7 +17,8 @@ installable via the built-in Home Assistant Marketplace.
     thermostat's own room reading
 - Read-only heating mode sensor (floor, room, combination, power, force)
   following the thermostat's own setting
-- Sensors: room temperature, floor temperature, target temperature, signal
+- Sensors: room temperature, floor temperature, target temperature, target
+  percentage, potentiometer percentage (actual output level), signal
   strength, energy today
 - Binary sensors: relay state, boost, calendar, vacation
 - Services: `set_boost`, `set_vacation`, `get_information`

@@ -43,6 +43,8 @@ class EnstoThermostatData:
     room_temperature: float | None = None
     floor_temperature: float | None = None
     target_temperature: float | None = None
+    target_percentage: int | None = None
+    potentiometer_percentage: int | None = None
     heating_mode: int | None = None
     active_mode: int | None = None
     target_temperature_min: float | None = None
@@ -79,6 +81,8 @@ class EnstoThermostatData:
             "room_temperature": self.room_temperature,
             "floor_temperature": self.floor_temperature,
             "target_temperature": self.target_temperature,
+            "target_percentage": self.target_percentage,
+            "potentiometer_percentage": self.potentiometer_percentage,
             "heating_mode": self.heating_mode,
             "active_mode": self.active_mode,
             "target_temperature_min": self.target_temperature_min,

@@ -455,6 +455,8 @@ class EnstoApi:
             room_temperature=real_time.get("roomTemperature"),
             floor_temperature=real_time.get("floorTemperature"),
             target_temperature=real_time.get("targetTemperature"),
+            target_percentage=real_time.get("targetPercentage"),
+            potentiometer_percentage=real_time.get("potentiometerPercentage"),
             heating_mode=real_time.get("heatingMode"),
             active_mode=real_time.get("activeMode"),
             target_temperature_min=temperature_limits.get("low"),

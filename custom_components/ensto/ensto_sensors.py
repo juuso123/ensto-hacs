@@ -24,6 +24,8 @@ class EnstoSensor(StrEnum):
     ROOM_TEMPERATURE = "room_temperature"
     FLOOR_TEMPERATURE = "floor_temperature"
     TARGET_TEMPERATURE = "target_temperature"
+    TARGET_PERCENTAGE = "target_percentage"
+    POTENTIOMETER_PERCENTAGE = "potentiometer_percentage"
     SIGNAL_STRENGTH = "signal_strength"
     RELAY_STATE = "relay_state"
     BOOST = "boost"
