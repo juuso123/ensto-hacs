@@ -24,8 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 BINARY_SENSOR_DESCRIPTIONS: dict[EnstoSensor, BinarySensorEntityDescription] = {
 EnstoSensor.RELAY_STATE: BinarySensorEntityDescription(
         key=EnstoSensor.RELAY_STATE,
-        device_class=BinarySensorDeviceClass.POWER,
-        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=BinarySensorDeviceClass.HEAT,
         has_entity_name=True,
         name="Relay state",
     ),

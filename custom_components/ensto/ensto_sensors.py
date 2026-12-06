@@ -1,12 +1,12 @@
 """Ensto Thermostat Sensors."""
 from datetime import datetime, timedelta
+from enum import StrEnum
 import logging
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from sensor_state_data.enum import StrEnum
 
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .models import (
@@ -39,11 +39,15 @@ class EnstoEntityMixin:
 
     @property
     def available(self) -> bool:
-        """Return True if coordinator has data and the specific sensor value exists."""
+        """Return True if coordinator has data and the sensor value exists."""
         if self.coordinator.data is None:
             return False
         value = getattr(self.coordinator.data, self.entity_description.key, None)
-        return value is not None
+        if value is None:
+            return False
+        if hasattr(value, "enabled"):
+            return value.enabled is not None
+        return True
 
 class EnstoBluetoothThermostatSensor(EnstoEntityMixin, CoordinatorEntity, SensorEntity):
     """Representation of a Ensto Bluetooth Thermostat Sensor."""
