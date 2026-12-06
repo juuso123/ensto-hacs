@@ -7,7 +7,6 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -32,21 +31,18 @@ EnstoSensor.RELAY_STATE: BinarySensorEntityDescription(
 EnstoSensor.BOOST: BinarySensorEntityDescription(
         key=EnstoSensor.BOOST,
         device_class=BinarySensorDeviceClass.HEAT,
-        entity_category=EntityCategory.DIAGNOSTIC,
         has_entity_name=True,
         name="Boost",
     ),
 EnstoSensor.CALENDAR: BinarySensorEntityDescription(
         key=EnstoSensor.CALENDAR,
         device_class=BinarySensorDeviceClass.RUNNING,
-        entity_category=EntityCategory.DIAGNOSTIC,
         has_entity_name=True,
         name="Calendar",
     ),
 EnstoSensor.VACATION: BinarySensorEntityDescription(
         key=EnstoSensor.VACATION,
         device_class=BinarySensorDeviceClass.RUNNING,
-        entity_category=EntityCategory.DIAGNOSTIC,
         has_entity_name=True,
         name="Vacation",
     ),

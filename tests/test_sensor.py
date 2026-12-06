@@ -325,6 +325,16 @@ async def test_boost_remaining_sensor(
     assert remaining.attributes["unit_of_measurement"] == "min"
 
     coordinator = entry.runtime_data
+    coordinator.data.boost.enabled = False
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    assert (
+        hass.states.get("sensor.kitchen_boost_remaining").state
+        == "unavailable"
+    )
+
+    coordinator.data.boost.enabled = True
     coordinator.data.boost.remaining_minutes = None
     coordinator.async_update_listeners()
     await hass.async_block_till_done()
