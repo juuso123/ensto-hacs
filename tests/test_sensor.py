@@ -355,3 +355,41 @@ async def test_heating_power_sensor(
     assert power is not None
     assert float(power.state) == 270
     assert power.attributes["unit_of_measurement"] == "W"
+
+
+async def test_diagnostic_settings_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Test the diagnostic floor area, sensor type, offset and limits."""
+    await _create_entry_with_data(
+        hass,
+        thermostat_data(
+            floor_area=40,
+            sensor_type_name="47kOhm",
+            floor_sensor_offset=-0.8,
+            target_temperature_min=10.0,
+            target_temperature_max=45.0,
+        ),
+    )
+
+    area = hass.states.get("sensor.kitchen_floor_area")
+    assert area is not None
+    assert float(area.state) == 40
+    assert area.attributes["unit_of_measurement"] == "m²"
+
+    sensor_type = hass.states.get("sensor.kitchen_floor_sensor_type")
+    assert sensor_type is not None
+    assert sensor_type.state == "47kOhm"
+
+    offset = hass.states.get("sensor.kitchen_floor_sensor_offset")
+    assert offset is not None
+    assert float(offset.state) == -0.8
+    assert offset.attributes["unit_of_measurement"] == "°C"
+
+    limit_min = hass.states.get("sensor.kitchen_minimum_temperature_limit")
+    assert limit_min is not None
+    assert float(limit_min.state) == 10.0
+
+    limit_max = hass.states.get("sensor.kitchen_maximum_temperature_limit")
+    assert limit_max is not None
+    assert float(limit_max.state) == 45.0
