@@ -263,3 +263,49 @@ async def test_output_percentage_sensors_unavailable_when_missing(
         hass.states.get("sensor.kitchen_potentiometer_percentage").state
         == "unavailable"
     )
+
+
+async def test_active_mode_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Test the active mode sensor reports the thermostat's active mode."""
+    await _create_entry_with_data(hass, thermostat_data(active_mode=2))
+
+    active = hass.states.get("sensor.kitchen_active_mode")
+    assert active is not None
+    assert active.state == "calendar"
+    assert active.attributes["device_class"] == "enum"
+
+
+async def test_boost_remaining_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Test the boost remaining sensor reports the remaining minutes."""
+    entry = await _create_entry_with_data(hass, thermostat_data())
+
+    remaining = hass.states.get("sensor.kitchen_boost_remaining")
+    assert remaining is not None
+    assert float(remaining.state) == 15
+    assert remaining.attributes["unit_of_measurement"] == "min"
+
+    coordinator = entry.runtime_data
+    coordinator.data.boost.remaining_minutes = None
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    assert (
+        hass.states.get("sensor.kitchen_boost_remaining").state
+        == "unavailable"
+    )
+
+
+async def test_heating_power_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Test the heating power sensor reports the rated power."""
+    await _create_entry_with_data(hass, thermostat_data(heating_power=270))
+
+    power = hass.states.get("sensor.kitchen_heating_power")
+    assert power is not None
+    assert float(power.state) == 270
+    assert power.attributes["unit_of_measurement"] == "W"

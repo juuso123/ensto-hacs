@@ -47,6 +47,8 @@ class EnstoThermostatData:
     potentiometer_percentage: int | None = None
     heating_mode: int | None = None
     active_mode: int | None = None
+    heating_power: float | None = None
+    alarm: dict[str, Any] | None = None
     target_temperature_min: float | None = None
     target_temperature_max: float | None = None
 
@@ -85,6 +87,8 @@ class EnstoThermostatData:
             "potentiometer_percentage": self.potentiometer_percentage,
             "heating_mode": self.heating_mode,
             "active_mode": self.active_mode,
+            "heating_power": self.heating_power,
+            "alarm": self.alarm,
             "target_temperature_min": self.target_temperature_min,
             "target_temperature_max": self.target_temperature_max,
             "relay_state": self.relay_state,

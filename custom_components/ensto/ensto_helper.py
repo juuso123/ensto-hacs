@@ -116,7 +116,7 @@ def _validate_time(hour: int, minute: int, characteristic: str) -> None:
         )
 
 
-def _read_heating_power(data: bytes | bytearray) -> int:
+def parse_heating_power(data: bytes | bytearray) -> int:
     """Decode the signed heating power value."""
     validate_gatt_length(data, 2, HEATING_POWER_UUID)
     power, = struct.unpack("<h", data[:2])
@@ -568,7 +568,7 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
 async def get_monitoring_dict(client: BleakClient) -> dict[str, Any]:
     """Read historical heating consumption data."""
     heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-    power = _read_heating_power(heating_bytes)
+    power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, POWER_UUID)
 
@@ -668,7 +668,7 @@ async def get_realtime_power_dict(
 ) -> list[dict[str, Any]]:
     """Read real-time hourly heating consumption."""
     heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-    power = _read_heating_power(heating_bytes)
+    power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, REAL_TIME_POWER_UUID)
 
@@ -932,7 +932,7 @@ async def get_information_dict(
     area, = struct.unpack("<h", floor_bytes[:2])
 
     heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-    power = _read_heating_power(heating_bytes)
+    power = parse_heating_power(heating_bytes)
 
     sensor_json_dict = await get_sensor_dict(client)
 

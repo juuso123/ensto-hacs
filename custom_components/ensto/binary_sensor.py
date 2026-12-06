@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .ensto_sensors import (
+    EnstoBluetoothThermostatAlarmBinarySensor,
     EnstoBluetoothThermostatBinarySensor,
     EnstoBluetoothThermostatBoostSensor,
     EnstoBluetoothThermostatCalendarSensor,
@@ -49,6 +50,12 @@ EnstoSensor.VACATION: BinarySensorEntityDescription(
         has_entity_name=True,
         name="Vacation",
     ),
+EnstoSensor.ALARM: BinarySensorEntityDescription(
+        key=EnstoSensor.ALARM,
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        has_entity_name=True,
+        name="Alarm",
+    ),
 }
 
 async def async_setup_entry(
@@ -70,6 +77,8 @@ async def async_setup_entry(
             sensors.append(EnstoBluetoothThermostatBoostSensor(coordinator, description))
         elif description.key == EnstoSensor.VACATION:
             sensors.append(EnstoBluetoothThermostatVacationSensor(coordinator, description))
+        elif description.key == EnstoSensor.ALARM:
+            sensors.append(EnstoBluetoothThermostatAlarmBinarySensor(coordinator, description))
         else:
             sensors.append(EnstoBluetoothThermostatBinarySensor(coordinator, description))
 

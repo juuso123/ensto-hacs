@@ -13,7 +13,9 @@ from homeassistant.const import (
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfEnergy,
+    UnitOfPower,
     UnitOfTemperature,
+    UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
 
@@ -26,9 +28,11 @@ except ImportError:
         AddEntitiesCallback as AddConfigEntryEntitiesCallback,
     )
 
-from .const import HEATING_MODES
+from .const import ACTIVE_MODES, HEATING_MODES
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .ensto_sensors import (
+    EnstoBluetoothThermostatActiveModeSensor,
+    EnstoBluetoothThermostatBoostRemainingSensor,
     EnstoBluetoothThermostatHeatingModeSensor,
     EnstoBluetoothThermostatSensor,
     EnstoSensor,
@@ -125,6 +129,30 @@ SENSOR_DESCRIPTIONS: dict[EnstoSensor, SensorEntityDescription] = {
         has_entity_name=True,
         name="Heating mode",
     ),
+    EnstoSensor.ACTIVE_MODE: SensorEntityDescription(
+        key=EnstoSensor.ACTIVE_MODE,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(ACTIVE_MODES),
+        has_entity_name=True,
+        name="Active mode",
+    ),
+    EnstoSensor.BOOST_REMAINING_MINUTES: SensorEntityDescription(
+        key=EnstoSensor.BOOST_REMAINING_MINUTES,
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        has_entity_name=True,
+        name="Boost remaining",
+    ),
+    EnstoSensor.HEATING_POWER: SensorEntityDescription(
+        key=EnstoSensor.HEATING_POWER,
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        has_entity_name=True,
+        name="Heating power",
+    ),
 }
 
 
@@ -141,6 +169,14 @@ async def async_setup_entry(
         if description.key == EnstoSensor.HEATING_MODE:
             entities.append(
                 EnstoBluetoothThermostatHeatingModeSensor(coordinator, description)
+            )
+        elif description.key == EnstoSensor.ACTIVE_MODE:
+            entities.append(
+                EnstoBluetoothThermostatActiveModeSensor(coordinator, description)
+            )
+        elif description.key == EnstoSensor.BOOST_REMAINING_MINUTES:
+            entities.append(
+                EnstoBluetoothThermostatBoostRemainingSensor(coordinator, description)
             )
         else:
             entities.append(EnstoBluetoothThermostatSensor(coordinator, description))

@@ -308,6 +308,12 @@ class EnstoApi:
                     "temperature limits",
                     {},
                 ),
+                # Active alarm codes
+                "alarm_code": self._optional_read(
+                    ensto_helper.get_alarm_code_dict(client),
+                    "alarm code",
+                    None,
+                ),
             }
 
             results = await asyncio.gather(
@@ -408,6 +414,8 @@ class EnstoApi:
         temperature_limits = _safe_get(
             independent_results, "temperature_limits", {}
         )
+        alarm_json = _safe_get(independent_results, "alarm_code", None)
+        heating_power_raw = _safe_get(independent_results, "heating_power", b"")
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -459,6 +467,12 @@ class EnstoApi:
             potentiometer_percentage=real_time.get("potentiometerPercentage"),
             heating_mode=real_time.get("heatingMode"),
             active_mode=real_time.get("activeMode"),
+            heating_power=(
+                ensto_helper.parse_heating_power(heating_power_raw)
+                if heating_power_raw
+                else None
+            ),
+            alarm=alarm_json if isinstance(alarm_json, dict) else None,
             target_temperature_min=temperature_limits.get("low"),
             target_temperature_max=temperature_limits.get("high"),
             relay_state=real_time.get("heat"),
