@@ -43,6 +43,7 @@ class EnstoThermostatData:
     room_temperature: float | None = None
     floor_temperature: float | None = None
     target_temperature: float | None = None
+    heating_mode: int | None = None
 
     # Energy period start times (from Ensto device timestamps)
     energy_current_hour_start: datetime | None = None
@@ -75,6 +76,7 @@ class EnstoThermostatData:
             "room_temperature": self.room_temperature,
             "floor_temperature": self.floor_temperature,
             "target_temperature": self.target_temperature,
+            "heating_mode": self.heating_mode,
             "relay_state": self.relay_state,
             "signal_strength": self.signal_strength,
             "boost": asdict(self.boost),

@@ -16,16 +16,51 @@ from homeassistant.components.climate.const import (
     PRESET_NONE,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.const import (
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    UnitOfTemperature,
+)
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util.unit_conversion import TemperatureConverter
 
+from .const import CONF_EXTERNAL_HUMIDITY_ENTITY, CONF_EXTERNAL_TEMP_ENTITY
 from .coordinator import EnstoBluetoothDeviceCoordinator
 
 BOOST_DURATION_FALLBACK_MINUTES = 30
 PRESET_VACATION = "vacation"
+HEATING_MODE_FLOOR = 1
+
+_SUPPORTS_NATIVE_TEMPERATURE = hasattr(
+    ClimateEntity, "native_temperature_unit"
+)
+
+
+def _entity_state_value(
+    hass: HomeAssistant, entity_id: str | None
+) -> float | None:
+    """Return the numeric state of an entity, or None if not usable."""
+    if not entity_id:
+        return None
+    state = hass.states.get(entity_id)
+    if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        return None
+    try:
+        return float(state.state)
+    except ValueError:
+        return None
+
+
+def _entity_state_unit(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Return the unit of measurement of an entity, or None."""
+    state = hass.states.get(entity_id)
+    if state is None:
+        return None
+    return state.attributes.get("unit_of_measurement")
 
 
 async def async_setup_entry(
@@ -48,7 +83,10 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
 
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if _SUPPORTS_NATIVE_TEMPERATURE:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_hvac_modes = [HVACMode.HEAT]
     _attr_supported_features = ClimateEntityFeature.PRESET_MODE
@@ -63,10 +101,91 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         self._attr_unique_id = f"{coordinator.address}_climate"
         self._attr_device_info = coordinator.device_info
 
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to external sensor state changes."""
+        await super().async_added_to_hass()
+        tracked = [
+            entity_id
+            for key in (
+                CONF_EXTERNAL_TEMP_ENTITY,
+                CONF_EXTERNAL_HUMIDITY_ENTITY,
+            )
+            if (entity_id := self._external_entity_id(key))
+        ]
+        if tracked:
+            self.async_on_remove(
+                async_track_state_change_event(
+                    self.hass, tracked, self._async_external_sensor_changed
+                )
+            )
+
+    @callback
+    def _async_external_sensor_changed(self, event: Event) -> None:
+        """Refresh the state when an external sensor changes."""
+        self.async_write_ha_state()
+
+    if _SUPPORTS_NATIVE_TEMPERATURE:
+
+        @property
+        def native_current_temperature(self) -> float | None:
+            """Return the temperature the thermostat regulates by."""
+            return self._measured_temperature
+
+    else:
+
+        @property
+        def current_temperature(self) -> float | None:
+            """Return the temperature the thermostat regulates by."""
+            return self._measured_temperature
+
     @property
-    def current_temperature(self) -> float | None:
-        """Return the room temperature measured by the thermostat."""
-        return self.coordinator.data.room_temperature
+    def current_humidity(self) -> float | None:
+        """Return the humidity from the configured external sensor."""
+        return self._external_humidity
+
+    def _external_entity_id(self, key: str) -> str | None:
+        """Return the configured external entity from options or data."""
+        entry = self.coordinator.config_entry
+        return entry.options.get(key) or entry.data.get(key) or None
+
+    @property
+    def _native_unit(self) -> str:
+        """Return the native temperature unit across HA versions."""
+        if _SUPPORTS_NATIVE_TEMPERATURE:
+            return self._attr_native_temperature_unit
+        return self._attr_temperature_unit
+
+    @property
+    def _external_temperature(self) -> float | None:
+        """Return the temperature from the configured external sensor."""
+        entity_id = self._external_entity_id(CONF_EXTERNAL_TEMP_ENTITY)
+        value = _entity_state_value(self.hass, entity_id)
+        if value is None:
+            return None
+        unit = _entity_state_unit(self.hass, entity_id)
+        if unit and unit != self._native_unit:
+            return TemperatureConverter.convert(value, unit, self._native_unit)
+        return value
+
+    @property
+    def _external_humidity(self) -> float | None:
+        """Return the humidity from the configured external sensor."""
+        entity_id = self._external_entity_id(CONF_EXTERNAL_HUMIDITY_ENTITY)
+        return _entity_state_value(self.hass, entity_id)
+
+    @property
+    def _measured_temperature(self) -> float | None:
+        """Return the temperature used as the current temperature."""
+        external = self._external_temperature
+        if external is not None:
+            return external
+        data = self.coordinator.data
+        if (
+            data.heating_mode == HEATING_MODE_FLOOR
+            and data.floor_temperature is not None
+        ):
+            return data.floor_temperature
+        return data.room_temperature
 
     @property
     def hvac_mode(self) -> HVACMode:

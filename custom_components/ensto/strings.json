@@ -7,7 +7,9 @@
 				"description": "Which device would you like to add?",
 				"data": {
 					"address": "Address",
-					"reset_code": "Reset code"
+					"reset_code": "Reset code",
+					"external_temperature_entity": "External room temperature sensor",
+					"external_humidity_entity": "External humidity sensor"
 				}
 			}
 		},
@@ -23,7 +25,9 @@
 			"init": {
 				"title": "Ensto: Configuration options",
 				"data": {
-					"temperature_offset": "Default temperature offset degrees"
+					"temperature_offset": "Default boost offset degrees",
+					"external_temperature_entity": "External room temperature sensor",
+					"external_humidity_entity": "External humidity sensor"
 				},
 				"description": "Set the options for the thermostat"
 			}

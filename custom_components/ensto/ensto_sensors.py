@@ -63,17 +63,7 @@ class EnstoBluetoothThermostatSensor(EnstoEntityMixin, CoordinatorEntity, Sensor
         if data is None:
             return None
 
-        value = getattr(data, self.entity_description.key, None)
-
-        # Apply temperature offset for temperature sensors
-        if value is not None and self.entity_description.key in (
-            EnstoSensor.ROOM_TEMPERATURE,
-            EnstoSensor.FLOOR_TEMPERATURE,
-            EnstoSensor.TARGET_TEMPERATURE,
-        ):
-            return value + self.coordinator.temperature_offset
-
-        return value
+        return getattr(data, self.entity_description.key, None)
 
     # =========================================================================
     # ENERGY SENSOR ENHANCEMENTS

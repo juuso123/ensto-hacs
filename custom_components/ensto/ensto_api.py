@@ -437,6 +437,7 @@ class EnstoApi:
             room_temperature=real_time.get("roomTemperature"),
             floor_temperature=real_time.get("floorTemperature"),
             target_temperature=real_time.get("targetTemperature"),
+            heating_mode=real_time.get("heatingMode"),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
             boost=boost_data,
@@ -493,6 +494,16 @@ class EnstoApi:
                 0,
             )
         )
+    async def set_heating_mode(self, heating_mode: int) -> None:
+        """Set the heating mode (1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force)."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_heating_mode(
+                client,
+                self._reset_code,
+                heating_mode,
+            )
+        )
+
     async def set_vacation(
         self,
         date_from:datetime,

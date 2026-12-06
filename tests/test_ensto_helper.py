@@ -108,6 +108,36 @@ class TestCreateBoostByteArray:
             )
 
 
+class TestSetHeatingMode:
+    """Test set_heating_mode."""
+
+    async def test_writes_pairing_and_mode_byte(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_heating_mode(
+            client,
+            reset_code=bytes([1, 2, 3, 4]),
+            heating_mode=3,
+        )
+
+        assert result is True
+        calls = client.write_gatt_char.call_args_list
+        assert len(calls) == 2
+        written_uuid, written_payload = calls[1].args
+        assert written_uuid == ensto_helper.HEATING_MODE_UUID
+        assert bytes(written_payload) == b"\x03"
+
+    async def test_invalid_mode_raises(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="Invalid heating mode"):
+            await ensto_helper.set_heating_mode(
+                client,
+                bytes([1, 2, 3, 4]),
+                6,
+            )
+
+
 class TestGetRealTimeDict:
     """Test get_real_time_dict."""
 
@@ -117,6 +147,7 @@ class TestGetRealTimeDict:
         payload[4:6] = struct.pack("<h", 200)
         payload[6:8] = struct.pack("<h", 400)
         payload[8] = 1
+        payload[14] = 2
         payload[15] = 1
         payload[16:18] = struct.pack("<H", 60)
         payload[18:20] = struct.pack("<H", 30)
@@ -128,9 +159,40 @@ class TestGetRealTimeDict:
         assert result["roomTemperature"] == 20.0
         assert result["floorTemperature"] == 40.0
         assert result["heat"] is True
+        assert result["heatingMode"] == 2
         assert result["boostEnabled"] is True
         assert result["boostSetpointMinutes"] == 60
         assert result["boostRemainingMinutes"] == 30
+
+    async def test_applies_floor_sensor_offset(self) -> None:
+        payload = bytearray(20)
+        payload[1:3] = struct.pack("<H", 250)
+        payload[4:6] = struct.pack("<h", 200)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        sensor_payload = struct.pack(
+            "<BHHHHHh", 7, 1000, 4300, 180, 4000, 47000, -20
+        )
+        client = _client_with_reads(
+            {
+                ensto_helper.DATA_UUID: bytes(payload),
+                ensto_helper.SENSOR_TYPE_UUID: sensor_payload,
+            }
+        )
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["floorTemperature"] == 38.0
+
+    async def test_keeps_raw_floor_without_sensor_read(self) -> None:
+        payload = bytearray(20)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["floorTemperature"] == 40.0
 
     async def test_short_payload_raises(self) -> None:
         client = _client_with_reads({ensto_helper.DATA_UUID: b"\x00" * 10})
@@ -176,6 +238,74 @@ class TestGetBoostDict:
 
         with pytest.raises(ValueError, match="Invalid boost enabled"):
             await ensto_helper.get_boost_dict(client)
+
+
+class TestGetSensorDict:
+    """Test get_sensor_dict."""
+
+    async def test_parses_full_sensor_payload(self) -> None:
+        payload = struct.pack("<BHHHHHh", 7, 1000, 4300, 180, 4000, 47000, -20)
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: payload})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorType"] == 7
+        assert result["sensorTypeName"] == "47kOhm"
+        assert result["sensorBValue"] == 4300
+        assert result["sensorResistanceAt25C"] == 47000
+        assert result["floorSensorOffset"] == -2.0
+
+    async def test_short_payload_returns_type_only(self) -> None:
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: b"\x02"})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorType"] == 2
+        assert result["sensorTypeName"] == "10kOhm"
+        assert "floorSensorOffset" not in result
+
+    async def test_unknown_type_reports_raw_value(self) -> None:
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: b"\x63"})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorTypeName"] == "Unknown (99)"
+
+
+class TestGetCalibrationDict:
+    """Test get_calibration_dict."""
+
+    async def test_parses_positive_calibration(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", 20)}
+        )
+
+        result = await ensto_helper.get_calibration_dict(client)
+
+        assert result == {"roomCalibration": 2.0}
+
+    async def test_parses_negative_calibration(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", -20)}
+        )
+
+        result = await ensto_helper.get_calibration_dict(client)
+
+        assert result == {"roomCalibration": -2.0}
+
+    async def test_out_of_range_raises(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", 51)}
+        )
+
+        with pytest.raises(ValueError, match="Invalid calibration"):
+            await ensto_helper.get_calibration_dict(client)
+
+    async def test_short_payload_raises(self) -> None:
+        client = _client_with_reads({ensto_helper.CALIBRATION_UUID: b"\x14"})
+
+        with pytest.raises(ValueError, match="expected at least 2"):
+            await ensto_helper.get_calibration_dict(client)
 
 
 class TestGetVacationDict:

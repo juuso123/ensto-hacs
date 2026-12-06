@@ -36,6 +36,7 @@ ALLOWED_ACTIONS = frozenset(
         "set_boost_off",
         "get_all_information",
         "set_vacation",
+        "set_heating_mode",
     }
 )
 
@@ -231,7 +232,11 @@ class EnstoBluetoothDeviceCoordinator(
 
         result = await method(*args, **kwargs)
 
-        if action_name in {"set_boost", "set_boost_off"}:
+        if action_name in {
+            "set_boost",
+            "set_boost_off",
+            "set_heating_mode",
+        }:
             await self.async_request_refresh()
 
         return result

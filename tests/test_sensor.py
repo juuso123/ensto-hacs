@@ -57,29 +57,29 @@ async def _create_entry(hass: HomeAssistant) -> MockConfigEntry:
 async def test_temperature_sensors(
     hass: HomeAssistant,
 ) -> None:
-    """Test temperature sensor states with the default offset."""
+    """Test temperature sensors report the raw thermostat values."""
     await _create_entry(hass)
 
     room = hass.states.get("sensor.kitchen_room_temperature")
     assert room is not None
-    assert float(room.state) == 22.5
+    assert float(room.state) == 20.5
     assert room.attributes["device_class"] == "temperature"
     assert room.attributes["state_class"] == "measurement"
     assert room.attributes["unit_of_measurement"] == "°C"
 
     floor = hass.states.get("sensor.kitchen_floor_temperature")
     assert floor is not None
-    assert float(floor.state) == 32.0
+    assert float(floor.state) == 30.0
 
     target = hass.states.get("sensor.kitchen_target_temperature")
     assert target is not None
-    assert float(target.state) == 27.0
+    assert float(target.state) == 25.0
 
 
-async def test_temperature_offset_from_options(
+async def test_temperature_offset_option_not_applied_to_sensors(
     hass: HomeAssistant,
 ) -> None:
-    """Test that the configured offset is applied to temperatures."""
+    """Test the offset option never changes displayed temperatures."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title=DEVICE_NAME,
@@ -95,7 +95,15 @@ async def test_temperature_offset_from_options(
 
     room = hass.states.get("sensor.kitchen_room_temperature")
     assert room is not None
-    assert float(room.state) == 25.5
+    assert float(room.state) == 20.5
+
+    floor = hass.states.get("sensor.kitchen_floor_temperature")
+    assert floor is not None
+    assert float(floor.state) == 30.0
+
+    target = hass.states.get("sensor.kitchen_target_temperature")
+    assert target is not None
+    assert float(target.state) == 25.0
 
 
 async def test_signal_strength_sensor(

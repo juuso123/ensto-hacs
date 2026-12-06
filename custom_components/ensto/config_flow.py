@@ -10,10 +10,13 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResult
+from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
 import voluptuous as vol
 
 from .const import (
+    CONF_EXTERNAL_HUMIDITY_ENTITY,
+    CONF_EXTERNAL_TEMP_ENTITY,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
@@ -77,9 +80,17 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                     self._abort_if_unique_id_configured()
 
+                    data = {CONF_ADDRESS: info.address}
+                    for key in (
+                        CONF_EXTERNAL_TEMP_ENTITY,
+                        CONF_EXTERNAL_HUMIDITY_ENTITY,
+                    ):
+                        if value := user_input.get(key):
+                            data[key] = value
+
                     return self.async_create_entry(
                         title=f"{info.name} ({info.address})",
-                        data={CONF_ADDRESS: info.address},
+                        data=data,
                     )
 
         # Show scanning screen first
@@ -95,7 +106,17 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_ADDRESS): vol.In(device_list)
+                    vol.Required(CONF_ADDRESS): vol.In(device_list),
+                    vol.Optional(
+                        CONF_EXTERNAL_TEMP_ENTITY
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor")
+                    ),
+                    vol.Optional(
+                        CONF_EXTERNAL_HUMIDITY_ENTITY
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor")
+                    ),
                 }
             ),
             errors=errors,
@@ -198,6 +219,32 @@ class OptionsFlowHandler(OptionsFlow):
                         CONF_TEMPERATURE_OFFSET, DEFAULT_TEMPERATURE_OFFSET
                     ),
                 ): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
+                vol.Optional(
+                    CONF_EXTERNAL_TEMP_ENTITY,
+                    description={
+                        "suggested_value": self.config_entry.options.get(
+                            CONF_EXTERNAL_TEMP_ENTITY,
+                            self.config_entry.data.get(
+                                CONF_EXTERNAL_TEMP_ENTITY
+                            ),
+                        )
+                    },
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional(
+                    CONF_EXTERNAL_HUMIDITY_ENTITY,
+                    description={
+                        "suggested_value": self.config_entry.options.get(
+                            CONF_EXTERNAL_HUMIDITY_ENTITY,
+                            self.config_entry.data.get(
+                                CONF_EXTERNAL_HUMIDITY_ENTITY
+                            ),
+                        )
+                    },
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
+                ),
             }
         )
 

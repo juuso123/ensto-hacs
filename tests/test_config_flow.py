@@ -135,6 +135,33 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     assert entry.data == {CONF_ADDRESS: ADDRESS}
 
 
+async def test_user_flow_stores_external_sensor_entities(
+    hass: HomeAssistant,
+) -> None:
+    """Test that external sensor entities are stored in the entry data."""
+    result = await _start_user_flow(hass, [_service_info()])
+
+    with patch(
+        "custom_components.ensto.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_ADDRESS: ADDRESS,
+                "external_temperature_entity": "sensor.external_temp",
+                "external_humidity_entity": "sensor.external_hum",
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_ADDRESS: ADDRESS,
+        "external_temperature_entity": "sensor.external_temp",
+        "external_humidity_entity": "sensor.external_hum",
+    }
+
+
 async def test_user_flow_already_configured_aborts(hass: HomeAssistant) -> None:
     """Test that an already configured thermostat is not offered again."""
     entry = MockConfigEntry(
@@ -173,6 +200,39 @@ async def test_options_flow_sets_temperature_offset(
 
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert entry.options == {CONF_TEMPERATURE_OFFSET: 5.0}
+
+
+async def test_options_flow_sets_external_sensor_entities(
+    hass: HomeAssistant,
+) -> None:
+    """Test that the options flow stores the external sensor entities."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=NORMALIZED_ADDRESS,
+        data={CONF_ADDRESS: ADDRESS},
+        options={},
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_TEMPERATURE_OFFSET: 2,
+            "external_temperature_entity": "sensor.external_temp",
+            "external_humidity_entity": "sensor.external_hum",
+        },
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_TEMPERATURE_OFFSET: 2.0,
+        "external_temperature_entity": "sensor.external_temp",
+        "external_humidity_entity": "sensor.external_hum",
+    }
 
 
 async def test_options_flow_defaults_to_default_offset(

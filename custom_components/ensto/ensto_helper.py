@@ -34,6 +34,7 @@ TEMPERATURE_LIMITS_UUID = "89b4c78f-6d5e-4cfa-8e81-4eca9738bbfd"
 DATE_TIME_UUID = "b43f918a-b084-45c8-9b60-df648c4a4a1e"
 DAYLIGHT_SAVING_UUID = "e4f66642-ed89-4c73-be57-2158c225bbde"
 HEATING_MODE_UUID = "4eb1d6a2-19e0-4809-ba55-4a94e7d9b763"
+CALIBRATION_UUID = "1eca4351-b264-4db6-9c59-af4341d6ce69"
 
 # Characteristics used for writes
 FACTORY_RESET_ID_UUID = "f366dddb-ebe2-43ee-83c0-472ded74c8fa"
@@ -406,7 +407,34 @@ async def get_sensor_dict(client: BleakClient) -> dict[str, Any]:
         "sensorTypeName": sensor_type_name,
     }
 
+    if len(byte_sequence) >= 13:
+        (b_value,) = struct.unpack("<H", byte_sequence[3:5])
+        (resistance_at_25c,) = struct.unpack("<H", byte_sequence[9:11])
+        (floor_offset_raw,) = struct.unpack("<h", byte_sequence[11:13])
+        result.update(
+            {
+                "sensorBValue": b_value,
+                "sensorResistanceAt25C": resistance_at_25c,
+                "floorSensorOffset": floor_offset_raw / 10,
+            }
+        )
+
     _LOGGER.debug("Sensor type: %s", result)
+    return result
+
+
+async def get_calibration_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the room temperature calibration value."""
+    byte_sequence = await client.read_gatt_char(CALIBRATION_UUID)
+    validate_gatt_length(byte_sequence, 2, CALIBRATION_UUID)
+
+    calibration_raw, = struct.unpack("<h", byte_sequence[0:2])
+    if not -50 <= calibration_raw <= 50:
+        raise ValueError(f"Invalid calibration value: {calibration_raw}")
+
+    result = {"roomCalibration": calibration_raw / 10}
+
+    _LOGGER.debug("Calibration: %s", result)
     return result
 
 
@@ -436,10 +464,33 @@ async def get_boost_dict(client: BleakClient) -> dict[str, Any]:
     return result
 
 
+async def _read_floor_sensor_offset(client: BleakClient) -> float:
+    """Read the application-stored floor sensor offset (best effort).
+
+    The floor sensor offset lives in the sensor type characteristic and is
+    only used by client applications, not by the thermostat itself. The
+    manufacturer app applies it to the displayed floor temperature.
+    """
+    try:
+        sensor_dict = await get_sensor_dict(client)
+    except (BleakError, OSError, KeyError, ValueError) as err:
+        _LOGGER.debug("Floor sensor offset unavailable: %s", err)
+        return 0.0
+
+    offset = sensor_dict.get("floorSensorOffset")
+    return offset if offset else 0.0
+
+
 async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     """Read real-time thermostat data."""
     byte_sequence = await client.read_gatt_char(DATA_UUID)
     validate_gatt_length(byte_sequence, 20, DATA_UUID)
+
+    _LOGGER.debug(
+        "Real-time data raw (%s): %s",
+        client.address,
+        bytes(byte_sequence).hex(" "),
+    )
 
     # Target temperature: BYTE[0-1], uint16, range 50-500 → 5.0-50.0°C
     target_temp_raw, = struct.unpack("<H", byte_sequence[1:3])
@@ -452,11 +503,15 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     # Floor temperature: BYTE[5-6], int16, range -50-500 → -5.0-50.0°C
     floor_temp_raw, = struct.unpack("<h", byte_sequence[6:8])
     floor_temperature = floor_temp_raw * (50.0 / 500)
+    floor_temperature += await _read_floor_sensor_offset(client)
 
     # Relay state: BYTE[7], 0=off, 1=on
     active_relay_state = byte_sequence[8]
     if active_relay_state not in (0, 1):
         raise ValueError(f"Invalid relay state: {active_relay_state}")
+
+    # Active heating mode: BYTE[13], 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force
+    active_heating_mode = byte_sequence[14]
 
     # Boost mode: BYTE[14], 0=disable, 1=enable
     boost_mode_enabled = byte_sequence[15]
@@ -474,6 +529,7 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
         "targetTemperature": round(target_temperature, 2),
         "floorTemperature": round(floor_temperature, 2),
         "heat": bool(active_relay_state),
+        "heatingMode": active_heating_mode,
         "boostEnabled": bool(boost_mode_enabled),
         "boostSetpointMinutes": boost_setpoint_minutes,
         "boostRemainingMinutes": boost_remaining_minutes,
@@ -969,6 +1025,7 @@ async def get_json_dict(client: BleakClient) -> dict[str, Any]:
     real_time_json_dict = await get_real_time_dict(client)
     monitoring_json_dict = await get_monitoring_dict(client)
     real_time_power_json_dict = await get_realtime_power_dict(client)
+    calibration_json_dict = await get_calibration_dict(client)
 
     calendar_mode = await get_calendar_mode(client)
     calendar_json_dict = await get_calendar_day_dict(
@@ -993,6 +1050,7 @@ async def get_json_dict(client: BleakClient) -> dict[str, Any]:
             "days": calendar_json_dict,
         },
         "power": real_time_power_json_dict,
+        "calibration": calibration_json_dict,
     }
 
     result.update(monitoring_json_dict)
@@ -1153,6 +1211,40 @@ async def set_vacation(
         date_to.isoformat(),
         offset_temperature,
         enabled,
+    )
+
+    return True
+
+
+async def set_heating_mode(
+    client: BleakClient,
+    reset_code: bytes,
+    heating_mode: int,
+) -> bool:
+    """Set the heating mode on the device.
+
+    Args:
+        client: Connected BLE client
+        reset_code: Factory reset code for pairing
+        heating_mode: 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force
+
+    The device silently switches to power mode on invalid values, so the
+    mode is validated before writing.
+    """
+    if heating_mode not in (1, 2, 3, 4, 5):
+        raise ValueError(
+            f"Invalid heating mode: {heating_mode} "
+            "(expected 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force)"
+        )
+
+    # Pairing: write factory reset ID before heating mode data
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, HEATING_MODE_UUID, bytes([heating_mode]))
+
+    _LOGGER.info(
+        "Set heating mode to %s on %s",
+        heating_mode,
+        client.address,
     )
 
     return True
