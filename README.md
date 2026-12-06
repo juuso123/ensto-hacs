@@ -2,7 +2,7 @@
 
 Home Assistant custom integration for Ensto Bluetooth thermostats
 (ECO16-BT, ELTE6-BT and other Ensto thermostats using the same BLE interface),
-installable via [HACS](https://hacs.xyz).
+installable via the built-in Home Assistant Marketplace.
 
 ## Features
 
@@ -15,22 +15,42 @@ installable via [HACS](https://hacs.xyz).
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 or newer, recommended)
 
-This repository is a custom integration, so it is not available in the
-default HACS store.
+Since Home Assistant 2026.11, the former HACS store is built into Home
+Assistant as the **Marketplace**. There is nothing to install; a separate
+HACS installation is no longer possible or needed on 2026.11 or newer.
 
-1. Make sure [HACS](https://hacs.xyz/docs/use/download/) is installed.
-2. Open **HACS** in the Home Assistant sidebar.
-3. Select the **three-dot menu** in the top-right corner and choose
-   **Custom repositories**.
-4. Paste `https://github.com/juuso123/ensto-hacs` into **Repository**, set
-   **Type** to **Integration**, and select **Add**.
-5. Select **Download** on the **Ensto** card and pick the latest version.
-6. Restart Home Assistant: **Settings → System → Restart**.
+1. Go to **Settings → Marketplace**. The first time, read the community
+   content notice and select **I understand the risks and agree**.
+2. Select **Add from link** and enter
+   `https://github.com/juuso123/ensto-hacs`.
+   Adding a custom repository requires a one-time GitHub device sign-in.
+3. Open the **Ensto** card and select **Install**.
+4. You land straight in the setup flow — no restart needed for a new
+   install.
 
-Updates are installed the same way: HACS shows an **Update** action when a
-new release is available, followed by a restart.
+Updates appear under **Settings → Updates** like other Home Assistant
+updates. Unlike new installs, updates require a restart afterwards; Home
+Assistant shows a repair letting you restart.
+
+### HACS (Home Assistant 2026.10 or older)
+
+On older Home Assistant versions, install via
+[HACS](https://hacs.xyz): add this repository as a custom repository
+(category **Integration**), select **Download**, and restart Home
+Assistant.
+
+### Manual
+
+1. Download the latest release and copy the contents of
+   `custom_components/ensto/` into the `custom_components/ensto/` folder of
+   your Home Assistant configuration directory, so the final layout is
+   `<config>/custom_components/ensto/manifest.json`.
+2. Restart Home Assistant: **Settings → System → Restart**.
+
+Home Assistant installs the Python requirements (`bleak`,
+`bleak-retry-connector`, and friends) automatically on startup.
 
 ### Manual
 
