@@ -21,6 +21,10 @@ installable via the built-in Home Assistant Marketplace.
   strength, energy today
 - Binary sensors: relay state, boost, calendar, vacation
 - Services: `set_boost`, `set_vacation`, `get_information`
+- Automatic thermostat clock sync: the device clock must be set on first
+  connection and drifts over time, so the integration writes the current
+  Home Assistant time whenever the thermostat clock is off by more than a
+  minute (at most once per hour)
 - Diagnostics and system health support
 
 ## Compatible thermostats
