@@ -132,12 +132,24 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
             """Return the temperature the thermostat regulates by."""
             return self._measured_temperature
 
+        @property
+        def native_target_temperature(self) -> float | None:
+            """Return the target temperature reported by the thermostat (read-only)."""
+            data = self.coordinator.data
+            return data.target_temperature if data else None
+
     else:
 
         @property
         def current_temperature(self) -> float | None:
             """Return the temperature the thermostat regulates by."""
             return self._measured_temperature
+
+        @property
+        def target_temperature(self) -> float | None:
+            """Return the target temperature reported by the thermostat (read-only)."""
+            data = self.coordinator.data
+            return data.target_temperature if data else None
 
     @property
     def current_humidity(self) -> float | None:
@@ -207,12 +219,6 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         if low is not None and high is not None and low < high:
             return high
         return super().max_temp
-
-    @property
-    def target_temperature(self) -> float | None:
-        """Return the target temperature reported by the thermostat (read-only)."""
-        data = self.coordinator.data
-        return data.target_temperature if data else None
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Reject temperature changes; the target is set on the thermostat itself."""
