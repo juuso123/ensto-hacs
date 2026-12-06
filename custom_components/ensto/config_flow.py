@@ -107,19 +107,15 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_ADDRESS): vol.In(device_list),
-                    vol.Optional(CONF_EXTERNAL_TEMP_ENTITY): vol.Any(
-                        "",
-                        None,
-                        selector.EntitySelector(
-                            selector.EntitySelectorConfig(domain="sensor")
-                        ),
+                    vol.Optional(
+                        CONF_EXTERNAL_TEMP_ENTITY
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor")
                     ),
-                    vol.Optional(CONF_EXTERNAL_HUMIDITY_ENTITY): vol.Any(
-                        "",
-                        None,
-                        selector.EntitySelector(
-                            selector.EntitySelectorConfig(domain="sensor")
-                        ),
+                    vol.Optional(
+                        CONF_EXTERNAL_HUMIDITY_ENTITY
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor")
                     ),
                 }
             ),
@@ -233,12 +229,8 @@ class OptionsFlowHandler(OptionsFlow):
                             ),
                         )
                     },
-                ): vol.Any(
-                    "",
-                    None,
-                    selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain="sensor")
-                    ),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
                 ),
                 vol.Optional(
                     CONF_EXTERNAL_HUMIDITY_ENTITY,
@@ -250,12 +242,8 @@ class OptionsFlowHandler(OptionsFlow):
                             ),
                         )
                     },
-                ): vol.Any(
-                    "",
-                    None,
-                    selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain="sensor")
-                    ),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor")
                 ),
             }
         )
