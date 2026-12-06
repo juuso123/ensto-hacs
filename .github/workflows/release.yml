@@ -36,10 +36,11 @@ jobs:
         env:
           VERSION: ${{ github.event.inputs.version }}
         run: |
-          jq --arg version "$VERSION" '.version = $version' \
-            custom_components/ensto/manifest.json > manifest.json.tmp
-          mv manifest.json.tmp custom_components/ensto/manifest.json
-          cat custom_components/ensto/manifest.json
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" \
+            custom_components/ensto/manifest.json
+          jq -e --arg version "$VERSION" '.version == $version' \
+            custom_components/ensto/manifest.json
+          grep '"version"' custom_components/ensto/manifest.json
 
       - name: Commit the version bump
         env:
