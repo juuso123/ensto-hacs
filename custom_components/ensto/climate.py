@@ -209,6 +209,19 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         return super().max_temp
 
     @property
+    def target_temperature(self) -> float | None:
+        """Return the target temperature reported by the thermostat (read-only)."""
+        data = self.coordinator.data
+        return data.target_temperature if data else None
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        """Reject temperature changes; the target is set on the thermostat itself."""
+        raise HomeAssistantError(
+            "The Ensto thermostat does not support setting the target "
+            "temperature from Home Assistant. Adjust it on the thermostat."
+        )
+
+    @property
     def hvac_mode(self) -> HVACMode:
         """Return the HVAC mode."""
         return HVACMode.HEAT
