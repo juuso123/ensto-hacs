@@ -131,3 +131,39 @@ async def test_vacation_binary_sensor(
     assert vacation.state == "on"
     assert vacation.attributes["start"] == "2026-01-02T08:30:00"
     assert vacation.attributes["end"] == "2026-01-09T08:30:00"
+
+
+async def test_alarm_binary_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """Test the alarm binary sensor reports active alarms."""
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+
+    coordinator.data.alarm = {"code": 0x40, "alarms": ["floor_sensor_broken"]}
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    alarm = hass.states.get("binary_sensor.kitchen_alarm")
+    assert alarm is not None
+    assert alarm.state == "on"
+    assert alarm.attributes["device_class"] == "problem"
+    assert alarm.attributes["alarms"] == ["floor_sensor_broken"]
+    assert alarm.attributes["code"] == 0x40
+
+    coordinator.data.alarm = {"code": 0, "alarms": []}
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("binary_sensor.kitchen_alarm").state == "off"
+
+
+async def test_alarm_binary_sensor_unavailable_when_missing(
+    hass: HomeAssistant,
+) -> None:
+    """The alarm binary sensor is unavailable without an alarm read."""
+    await _setup(hass)
+
+    alarm = hass.states.get("binary_sensor.kitchen_alarm")
+    assert alarm is not None
+    assert alarm.state == "unavailable"

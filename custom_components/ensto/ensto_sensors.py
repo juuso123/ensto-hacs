@@ -8,7 +8,7 @@ from homeassistant.components.sensor import SensorEntity, SensorEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import MODE_BY_VALUE
+from .const import ACTIVE_MODE_BY_VALUE, MODE_BY_VALUE
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .models import (
     EnstoThermostatBoostData,
@@ -37,6 +37,10 @@ class EnstoSensor(StrEnum):
     CALENDAR = "calendar"
     VACATION = "vacation"
     HEATING_MODE = "heating_mode"
+    ACTIVE_MODE = "active_mode"
+    ALARM = "alarm"
+    BOOST_REMAINING_MINUTES = "boost_remaining_minutes"
+    HEATING_POWER = "heating_power"
 
 class EnstoEntityMixin:
     """Shared logic for Ensto thermostat entities."""
@@ -85,6 +89,42 @@ class EnstoBluetoothThermostatHeatingModeSensor(EnstoBluetoothThermostatSensor):
             return None
 
         return MODE_BY_VALUE.get(data.heating_mode)
+
+
+class EnstoBluetoothThermostatActiveModeSensor(EnstoBluetoothThermostatSensor):
+    """Read-only sensor reporting the thermostat's active mode."""
+
+    @property
+    def state(self):
+        """Return the active mode name from the thermostat."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None:
+            return None
+
+        return ACTIVE_MODE_BY_VALUE.get(data.active_mode)
+
+
+class EnstoBluetoothThermostatBoostRemainingSensor(EnstoBluetoothThermostatSensor):
+    """Sensor reporting the remaining boost time in minutes."""
+
+    @property
+    def state(self):
+        """Return the remaining boost minutes."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None or data.boost is None:
+            return None
+
+        return data.boost.remaining_minutes
+
+    @property
+    def available(self) -> bool:
+        """Return True when the remaining boost time is readable."""
+        data: EnstoThermostatData = self.coordinator.data
+        return (
+            data is not None
+            and data.boost is not None
+            and data.boost.remaining_minutes is not None
+        )
 
     # =========================================================================
     # ENERGY SENSOR ENHANCEMENTS
@@ -273,3 +313,39 @@ class EnstoBluetoothThermostatVacationSensor(EnstoBaseBinarySensor):
     def extra_state_attributes(self) -> dict:
         """Return additional vacation attributes."""
         return self._custom_attributes
+
+class EnstoBluetoothThermostatAlarmBinarySensor(EnstoBaseBinarySensor):
+    """Binary sensor reporting active thermostat alarms."""
+
+    def __init__(self, coordinator: EnstoBluetoothDeviceCoordinator, description: SensorEntityDescription):
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_name = description.name
+        self._attr_device_info = coordinator.device_info
+        self._attr_unique_id = f"{coordinator.address}_alarm_{description.key}"
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return true if any alarm is active."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None or data.alarm is None:
+            return None
+        return bool(data.alarm.get("code"))
+
+    @property
+    def available(self) -> bool:
+        """Return True when the alarm state is readable."""
+        data: EnstoThermostatData = self.coordinator.data
+        return data is not None and data.alarm is not None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Return the raw alarm code and decoded alarm names."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None or data.alarm is None:
+            return {}
+        return {
+            "code": data.alarm.get("code"),
+            "alarms": data.alarm.get("alarms", []),
+        }

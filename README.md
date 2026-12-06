@@ -18,9 +18,10 @@ installable via the built-in Home Assistant Marketplace.
 - Read-only heating mode sensor (floor, room, combination, power, force)
   following the thermostat's own setting
 - Sensors: room temperature, floor temperature, target temperature, target
-  percentage, potentiometer percentage (actual output level), signal
-  strength, energy today
-- Binary sensors: relay state, boost, calendar, vacation
+  percentage, potentiometer percentage (actual output level), active mode,
+  boost remaining time, heating power, signal strength, energy today
+- Binary sensors: relay state, boost, calendar, vacation, alarm
+  (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
 - Automatic thermostat clock sync: the device clock must be set on first
   connection and drifts over time, so the integration writes the current

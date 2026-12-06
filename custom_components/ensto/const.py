@@ -23,6 +23,15 @@ HEATING_MODES: Final = {
 }
 MODE_BY_VALUE: Final = {value: key for key, value in HEATING_MODES.items()}
 
+ACTIVE_MODES: Final = {
+    "manual": 1,
+    "calendar": 2,
+    "vacation": 3,
+}
+ACTIVE_MODE_BY_VALUE: Final = {
+    value: key for key, value in ACTIVE_MODES.items()
+}
+
 # State persistence keys (stored in config_entry.data)
 CONF_CONNECTED: Final = "connected"
 CONF_LAST_SUCCESS: Final = "last_success"
