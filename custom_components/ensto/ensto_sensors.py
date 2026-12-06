@@ -5,7 +5,6 @@ import logging
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
-from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ACTIVE_MODE_BY_VALUE, MODE_BY_VALUE, OUTPUT_REGULATION_MODES
@@ -131,11 +130,12 @@ class EnstoBluetoothThermostatBoostRemainingSensor(EnstoBluetoothThermostatSenso
 
     @property
     def available(self) -> bool:
-        """Return True when the remaining boost time is readable."""
+        """Return True while boost is active and the remaining time is readable."""
         data: EnstoThermostatData = self.coordinator.data
         return (
             data is not None
             and data.boost is not None
+            and data.boost.enabled is True
             and data.boost.remaining_minutes is not None
         )
 
@@ -227,7 +227,6 @@ class EnstoBluetoothThermostatCalendarSensor(EnstoBaseBinarySensor):
     """Representation of a Ensto Bluetooth Thermostat Calendar Sensor."""
 
     _attr_icon = "mdi:calendar-clock"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: EnstoBluetoothDeviceCoordinator, description: SensorEntityDescription):
         """Initialize the sensor."""
@@ -259,7 +258,6 @@ class EnstoBluetoothThermostatBoostSensor(EnstoBaseBinarySensor):
     """Representation of a Ensto Bluetooth Boost Sensor."""
 
     _attr_icon = "mdi:flash"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: EnstoBluetoothDeviceCoordinator, description: SensorEntityDescription):
         """Initialize the sensor."""
@@ -295,7 +293,6 @@ class EnstoBluetoothThermostatVacationSensor(EnstoBaseBinarySensor):
     """Representation of a Ensto Bluetooth Thermostat Vacation Sensor."""
 
     _attr_icon = "mdi:calendar-star"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: EnstoBluetoothDeviceCoordinator, description: SensorEntityDescription):
         """Initialize the sensor."""

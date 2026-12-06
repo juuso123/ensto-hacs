@@ -20,7 +20,8 @@ installable via the built-in Home Assistant Marketplace.
 - Sensors: room temperature, floor temperature, target temperature, target
   percentage, potentiometer percentage (actual output level, only available
   when the heating mode is power or force), active mode, boost remaining
-  time, heating power, signal strength, energy today
+  time (while boost is active), heating power, signal strength, energy
+  today
 - Binary sensors: relay state, boost, calendar, vacation, alarm
   (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
