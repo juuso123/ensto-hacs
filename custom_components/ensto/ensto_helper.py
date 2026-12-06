@@ -572,10 +572,20 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     return result
 
 
-async def get_monitoring_dict(client: BleakClient) -> dict[str, Any]:
-    """Read historical heating consumption data."""
-    heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-    power = parse_heating_power(heating_bytes)
+async def get_monitoring_dict(
+    client: BleakClient,
+    heating_power: int | None = None,
+) -> dict[str, Any]:
+    """Read historical heating consumption data.
+
+    When heating_power is given it overrides the device-stored rated power
+    used to convert duty ratios into kWh.
+    """
+    if heating_power is not None:
+        power = int(heating_power)
+    else:
+        heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
+        power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, POWER_UUID)
 
@@ -672,10 +682,18 @@ async def get_monitoring_dict(client: BleakClient) -> dict[str, Any]:
 
 async def get_realtime_power_dict(
     client: BleakClient,
+    heating_power: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Read real-time hourly heating consumption."""
-    heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-    power = parse_heating_power(heating_bytes)
+    """Read real-time hourly heating consumption.
+
+    When heating_power is given it overrides the device-stored rated power
+    used to convert duty ratios into kWh.
+    """
+    if heating_power is not None:
+        power = int(heating_power)
+    else:
+        heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
+        power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, REAL_TIME_POWER_UUID)
 

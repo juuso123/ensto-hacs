@@ -17,7 +17,10 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 
 from . import ensto_helper
 from .const import (
+    CONF_FLOOR_AREA,
+    CONF_HEATING_POWER,
     CONF_RESET_CODE,
+    CONF_SENSOR_TYPE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
@@ -101,6 +104,9 @@ async def async_setup_entry(
         CONF_ADDRESS: address,
         CONF_RESET_CODE: reset_code,
         CONF_TEMPERATURE_OFFSET: temperature_offset,
+        CONF_HEATING_POWER: entry.options.get(CONF_HEATING_POWER),
+        CONF_FLOOR_AREA: entry.options.get(CONF_FLOOR_AREA),
+        CONF_SENSOR_TYPE: entry.options.get(CONF_SENSOR_TYPE),
     }
 
     coordinator = EnstoBluetoothDeviceCoordinator(
@@ -125,7 +131,15 @@ async def async_setup_entry(
         options_snapshot = dict(entry.options)
         offset = _get_temperature_offset(entry)
         coordinator.temperature_offset = offset
-        _LOGGER.debug("Temperature offset updated to %s", offset)
+        coordinator.apply_options(entry.options)
+        _LOGGER.debug(
+            "Options updated: temperature_offset=%s, heating_power=%s, "
+            "floor_area=%s, sensor_type=%s",
+            offset,
+            entry.options.get(CONF_HEATING_POWER),
+            entry.options.get(CONF_FLOOR_AREA),
+            entry.options.get(CONF_SENSOR_TYPE),
+        )
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
