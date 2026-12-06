@@ -67,7 +67,9 @@ BOOST_SCHEMA = vol.Schema(
     {
         vol.Required("device_id"): DEVICE_ID_SCHEMA,
         vol.Required("boost_enabled"): cv.boolean,
-        vol.Optional("temperature_offset_degrees"): vol.Coerce(float),
+        vol.Optional("temperature_offset_degrees"): vol.All(
+            vol.Coerce(float), vol.Range(min=-10.0, max=10.0)
+        ),
         vol.Optional("setpoint_minutes"): vol.Coerce(int),
     }
 )
@@ -115,6 +117,17 @@ def _get_coordinator(
 
     coordinator = config_entry.runtime_data
     return coordinator, config_entry
+
+def _resolve_coordinator(
+    hass: HomeAssistant,
+    device_id: str,
+) -> EnstoBluetoothDeviceCoordinator:
+    """Resolve the loaded coordinator, require a connection, and rate limit."""
+    coordinator, _ = _get_coordinator(hass, device_id)
+    if not coordinator.connected:
+        raise HomeAssistantError(f"Device {device_id} is not connected")
+    _check_rate_limit(device_id)
+    return coordinator
 
 async def register_device_services(
     hass: HomeAssistant,
@@ -171,19 +184,7 @@ async def handle_set_boost(
     """Enable or disable thermostat boost."""
     device_id = call.data["device_id"][0]
 
-    try:
-        coordinator, entry = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
-
-    if not coordinator or not coordinator.connected:
-        raise HomeAssistantError(
-            f"Device {device_id} is not connected"
-        )
-
-    _check_rate_limit(device_id)
+    coordinator = _resolve_coordinator(hass, device_id)
 
     boost_enabled: bool = call.data["boost_enabled"]
 
@@ -231,14 +232,7 @@ async def handle_get_information(
     """Return detailed thermostat information."""
     device_id = call.data["device_id"][0]
 
-    try:
-        coordinator, _ = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
-
-    _check_rate_limit(device_id)
+    coordinator = _resolve_coordinator(hass, device_id)
 
     try:
         return await coordinator.async_perform_action(
@@ -257,14 +251,7 @@ async def handle_set_vacation(
     """Handle vacation service calls."""
     device_id = call.data["device_id"][0]
 
-    try:
-        coordinator, _ = _get_coordinator(hass, device_id)
-    except Exception as err:
-        raise HomeAssistantError(
-            f"Device {device_id} not found or not loaded: {err}"
-        )
-
-    _check_rate_limit(device_id)
+    coordinator = _resolve_coordinator(hass, device_id)
 
     date_from = call.data[ATTR_DATE_FROM]
     date_to = call.data[ATTR_DATE_TO]
@@ -272,7 +259,7 @@ async def handle_set_vacation(
     enabled = call.data.get(ATTR_ENABLED, True)
 
     try:
-        return await coordinator.async_perform_action(
+        await coordinator.async_perform_action(
             "set_vacation",
             date_from,
             date_to,
