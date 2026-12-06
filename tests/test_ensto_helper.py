@@ -210,6 +210,38 @@ class TestGetRealTimeDict:
         with pytest.raises(ValueError, match="Invalid relay state"):
             await ensto_helper.get_real_time_dict(client)
 
+    async def test_parses_output_percentages(self) -> None:
+        payload = bytearray(21)
+        payload[3] = 75
+        payload[20] = 42
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["targetPercentage"] == 75
+        assert result["potentiometerPercentage"] == 42
+
+    async def test_potentiometer_missing_in_short_payload(self) -> None:
+        payload = bytearray(20)
+        payload[3] = 30
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["targetPercentage"] == 30
+        assert result["potentiometerPercentage"] is None
+
+    async def test_unset_percentages_reported_as_none(self) -> None:
+        payload = bytearray(21)
+        payload[3] = 0xFF
+        payload[20] = 0xFF
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["targetPercentage"] is None
+        assert result["potentiometerPercentage"] is None
+
 
 class TestGetBoostDict:
     """Test get_boost_dict."""

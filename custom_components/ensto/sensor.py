@@ -9,6 +9,7 @@ from homeassistant.components.sensor.const import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfEnergy,
@@ -57,6 +58,20 @@ SENSOR_DESCRIPTIONS: dict[EnstoSensor, SensorEntityDescription] = {
         state_class=SensorStateClass.MEASUREMENT,
         has_entity_name=True,
         name="Target temperature",
+    ),
+    EnstoSensor.TARGET_PERCENTAGE: SensorEntityDescription(
+        key=EnstoSensor.TARGET_PERCENTAGE,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        has_entity_name=True,
+        name="Target percentage",
+    ),
+    EnstoSensor.POTENTIOMETER_PERCENTAGE: SensorEntityDescription(
+        key=EnstoSensor.POTENTIOMETER_PERCENTAGE,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        has_entity_name=True,
+        name="Potentiometer percentage",
     ),
     EnstoSensor.SIGNAL_STRENGTH: SensorEntityDescription(
         key=EnstoSensor.SIGNAL_STRENGTH,

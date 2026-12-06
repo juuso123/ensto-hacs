@@ -527,10 +527,26 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     # Boost remaining: BYTE[17-18], uint16, minutes
     boost_remaining_minutes = struct.unpack("<H", byte_sequence[18:20])[0]
 
+    # Target setting %: BYTE[2], uint8, range 0-100 (payload index 3, after
+    # the split-format header byte)
+    target_percentage: int | None = byte_sequence[3]
+    if target_percentage > 100:
+        target_percentage = None
+
+    # Potentiometer absolute %: BYTE[19], uint8, range 0-100 (payload index
+    # 20). Only parsed when the device reports it.
+    potentiometer_percentage: int | None = None
+    if len(byte_sequence) > 20:
+        potentiometer_percentage = byte_sequence[20]
+        if potentiometer_percentage > 100:
+            potentiometer_percentage = None
+
     result = {
         "roomTemperature": round(room_temperature, 2),
         "targetTemperature": round(target_temperature, 2),
         "floorTemperature": round(floor_temperature, 2),
+        "targetPercentage": target_percentage,
+        "potentiometerPercentage": potentiometer_percentage,
         "heat": bool(active_relay_state),
         "activeMode": active_mode,
         "heatingMode": active_heating_mode,
