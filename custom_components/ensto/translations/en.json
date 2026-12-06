@@ -25,7 +25,9 @@
             "init": {
                 "title": "Ensto: Configuration options",
                 "data": {
-                    "boost_temperature_offset": "Boost temperature offset degrees"
+                    "boost_temperature_offset": "Boost temperature offset degrees",
+                    "external_temperature_entity": "External room temperature sensor",
+                    "external_humidity_entity": "External humidity sensor"
                 },
                 "description": "Set the options for the thermostat"
             }

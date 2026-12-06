@@ -10,10 +10,13 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResult
+from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
 import voluptuous as vol
 
 from .const import (
+    CONF_EXTERNAL_HUMIDITY_ENTITY,
+    CONF_EXTERNAL_TEMP_ENTITY,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
@@ -198,6 +201,38 @@ class OptionsFlowHandler(OptionsFlow):
                         CONF_TEMPERATURE_OFFSET, DEFAULT_TEMPERATURE_OFFSET
                     ),
                 ): vol.All(vol.Coerce(float), vol.Range(min=-10, max=10)),
+                vol.Optional(
+                    CONF_EXTERNAL_TEMP_ENTITY,
+                    description={
+                        "suggested_value": self.config_entry.options.get(
+                            CONF_EXTERNAL_TEMP_ENTITY
+                        )
+                    },
+                ): vol.Any(
+                    "",
+                    None,
+                    selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            domain="sensor", device_class="temperature"
+                        )
+                    ),
+                ),
+                vol.Optional(
+                    CONF_EXTERNAL_HUMIDITY_ENTITY,
+                    description={
+                        "suggested_value": self.config_entry.options.get(
+                            CONF_EXTERNAL_HUMIDITY_ENTITY
+                        )
+                    },
+                ): vol.Any(
+                    "",
+                    None,
+                    selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            domain="sensor", device_class="humidity"
+                        )
+                    ),
+                ),
             }
         )
 

@@ -30,7 +30,7 @@ from .conftest import (
 climate = importlib.import_module("custom_components.ensto.climate")
 
 
-async def _setup_entry(hass, data=None) -> object:
+async def _setup_entry(hass, data=None, options=None) -> object:
     """Set up an Ensto config entry with mocked bluetooth and API."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -40,6 +40,7 @@ async def _setup_entry(hass, data=None) -> object:
             CONF_RESET_CODE: RESET_CODE,
         },
         unique_id=NORMALIZED_ADDRESS,
+        options=options or {},
     )
     entry.add_to_hass(hass)
     with patch_bluetooth_device(mock_ble_device()), patch_api_get_data(
@@ -263,3 +264,68 @@ async def test_set_preset_vacation_without_stored_period_raises(hass) -> None:
         )
     assert "set_vacation" in str(exc_info.value)
     perform_action_mock.assert_not_awaited()
+
+
+async def test_external_temperature_sensor_overrides_current(hass) -> None:
+    """Test a configured external temperature sensor overrides the reading."""
+    hass.states.async_set(
+        "sensor.external_temp", "21.0", {"unit_of_measurement": "°C"}
+    )
+    await _setup_entry(
+        hass, options={"external_temperature_entity": "sensor.external_temp"}
+    )
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == 21.0
+
+
+async def test_external_temperature_sensor_unit_converted(hass) -> None:
+    """Test an external sensor reporting °F is converted to the native unit."""
+    hass.states.async_set(
+        "sensor.external_temp", "68", {"unit_of_measurement": "°F"}
+    )
+    await _setup_entry(
+        hass, options={"external_temperature_entity": "sensor.external_temp"}
+    )
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == pytest.approx(20.0)
+
+
+async def test_external_temperature_sensor_unavailable_falls_back(hass) -> None:
+    """Test an unavailable external sensor falls back to the thermostat."""
+    hass.states.async_set("sensor.external_temp", "unavailable")
+    await _setup_entry(
+        hass, options={"external_temperature_entity": "sensor.external_temp"}
+    )
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == 20.5
+
+
+async def test_external_temperature_sensor_update_propagates(hass) -> None:
+    """Test a change in the external sensor updates the climate entity."""
+    await _setup_entry(
+        hass, options={"external_temperature_entity": "sensor.external_temp"}
+    )
+    assert _climate(hass).attributes["current_temperature"] == 20.5
+
+    hass.states.async_set(
+        "sensor.external_temp", "22.0", {"unit_of_measurement": "°C"}
+    )
+    await hass.async_block_till_done()
+
+    assert _climate(hass).attributes["current_temperature"] == 22.0
+
+
+async def test_external_humidity_sensor_reports_humidity(hass) -> None:
+    """Test a configured external humidity sensor is reported as humidity."""
+    hass.states.async_set(
+        "sensor.external_hum", "45", {"unit_of_measurement": "%"}
+    )
+    await _setup_entry(
+        hass, options={"external_humidity_entity": "sensor.external_hum"}
+    )
+
+    state = _climate(hass)
+    assert state.attributes["current_humidity"] == 45

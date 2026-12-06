@@ -9,6 +9,10 @@ ENSTO_MANUFACTURER_ID = 10246  # 0x2806 little-endian (spec: 0x0628)
 CONF_RESET_CODE: Final = "reset_code"
 CONF_TEMPERATURE_OFFSET: Final = "temperature_offset"
 
+# Options
+CONF_EXTERNAL_TEMP_ENTITY: Final = "external_temperature_entity"
+CONF_EXTERNAL_HUMIDITY_ENTITY: Final = "external_humidity_entity"
+
 # State persistence keys (stored in config_entry.data)
 CONF_CONNECTED: Final = "connected"
 CONF_LAST_SUCCESS: Final = "last_success"
