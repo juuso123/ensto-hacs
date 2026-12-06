@@ -1,0 +1,81 @@
+name: Publish release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Tag and publish the GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Read the released version from manifest.json
+        run: |
+          VERSION=$(jq -r '.version' custom_components/ensto/manifest.json)
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Manifest version '$VERSION' is not valid semver"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Skip if the version is already released
+        run: |
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "Tag v$VERSION already exists; nothing to release"
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Extract the changelog section for this version
+        if: env.SKIP != 'true'
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+
+          version = os.environ["VERSION"]
+          with open("CHANGELOG.md", encoding="utf-8") as f:
+              content = f.read()
+
+          match = re.search(
+              rf"## \[v{re.escape(version)}\].*?(?=\n## \[|\Z)",
+              content,
+              re.S,
+          )
+          if match is None:
+              print(f"::error::No changelog section found for v{version}")
+              sys.exit(1)
+
+          with open("/tmp/release_notes.md", "w", encoding="utf-8") as f:
+              f.write(match.group(0).strip() + "\n")
+          EOF
+          cat /tmp/release_notes.md
+
+      - name: Create the release tag and GitHub release
+        if: env.SKIP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG_SHA=$(git rev-parse HEAD)
+          gh api repos/${{ github.repository }}/git/refs \
+            -f ref="refs/tags/v$VERSION" -f sha="$TAG_SHA"
+          gh release create "v$VERSION" \
+            --repo "${{ github.repository }}" \
+            --target "$TAG_SHA" \
+            --title "v$VERSION" \
+            --notes-file /tmp/release_notes.md \
+            --generate-notes
