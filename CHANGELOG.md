@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.6.0] - 2026-12-06
+
+- Make heating mode read-only: replace select entity with an enum sensor (fbe821f)
+- Use native_target_temperature on HA versions that support it (6382a9b)
+- Hygiene fixes: flow typing, sensor categories, availability, rate limiting, manifest requirements (2bfa9e2)
+- Sync translations: fix config flow error keys and add set_vacation service strings (70c3e00)
+- Persist coordinator state only on transitions, refresh after set_vacation, harden config flow discovery (6d626cc)
+- Expose target temperature as read-only on the climate entity (290544e)
+- Make release workflow re-runnable: force-with-lease push and graceful PR-creation failure (322739f)
+
 ## [v0.5.0] - 2026-12-06
 
 - Add heating mode docs, device target temperature limits, and active mode attribute (b0d7778)
