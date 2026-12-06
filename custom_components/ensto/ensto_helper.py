@@ -464,6 +464,23 @@ async def get_boost_dict(client: BleakClient) -> dict[str, Any]:
     return result
 
 
+async def _read_floor_sensor_offset(client: BleakClient) -> float:
+    """Read the application-stored floor sensor offset (best effort).
+
+    The floor sensor offset lives in the sensor type characteristic and is
+    only used by client applications, not by the thermostat itself. The
+    manufacturer app applies it to the displayed floor temperature.
+    """
+    try:
+        sensor_dict = await get_sensor_dict(client)
+    except (BleakError, OSError, KeyError, ValueError) as err:
+        _LOGGER.debug("Floor sensor offset unavailable: %s", err)
+        return 0.0
+
+    offset = sensor_dict.get("floorSensorOffset")
+    return offset if offset else 0.0
+
+
 async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     """Read real-time thermostat data."""
     byte_sequence = await client.read_gatt_char(DATA_UUID)
@@ -486,6 +503,7 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     # Floor temperature: BYTE[5-6], int16, range -50-500 → -5.0-50.0°C
     floor_temp_raw, = struct.unpack("<h", byte_sequence[6:8])
     floor_temperature = floor_temp_raw * (50.0 / 500)
+    floor_temperature += await _read_floor_sensor_offset(client)
 
     # Relay state: BYTE[7], 0=off, 1=on
     active_relay_state = byte_sequence[8]

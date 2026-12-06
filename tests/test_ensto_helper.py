@@ -164,6 +164,36 @@ class TestGetRealTimeDict:
         assert result["boostSetpointMinutes"] == 60
         assert result["boostRemainingMinutes"] == 30
 
+    async def test_applies_floor_sensor_offset(self) -> None:
+        payload = bytearray(20)
+        payload[1:3] = struct.pack("<H", 250)
+        payload[4:6] = struct.pack("<h", 200)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        sensor_payload = struct.pack(
+            "<BHHHHHh", 7, 1000, 4300, 180, 4000, 47000, -20
+        )
+        client = _client_with_reads(
+            {
+                ensto_helper.DATA_UUID: bytes(payload),
+                ensto_helper.SENSOR_TYPE_UUID: sensor_payload,
+            }
+        )
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["floorTemperature"] == 38.0
+
+    async def test_keeps_raw_floor_without_sensor_read(self) -> None:
+        payload = bytearray(20)
+        payload[6:8] = struct.pack("<h", 400)
+        payload[8] = 1
+        client = _client_with_reads({ensto_helper.DATA_UUID: bytes(payload)})
+
+        result = await ensto_helper.get_real_time_dict(client)
+
+        assert result["floorTemperature"] == 40.0
+
     async def test_short_payload_raises(self) -> None:
         client = _client_with_reads({ensto_helper.DATA_UUID: b"\x00" * 10})
 
