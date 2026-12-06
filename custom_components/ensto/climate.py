@@ -34,6 +34,7 @@ from .coordinator import EnstoBluetoothDeviceCoordinator
 BOOST_DURATION_FALLBACK_MINUTES = 30
 PRESET_VACATION = "vacation"
 HEATING_MODE_FLOOR = 1
+ACTIVE_MODES = {1: "manual", 2: "calendar", 3: "vacation"}
 
 _SUPPORTS_NATIVE_TEMPERATURE = hasattr(
     ClimateEntity, "native_temperature_unit"
@@ -188,6 +189,26 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         return data.room_temperature
 
     @property
+    def min_temp(self) -> float:
+        """Return the minimum target temperature allowed by the thermostat."""
+        data = self.coordinator.data
+        low = data.target_temperature_min if data else None
+        high = data.target_temperature_max if data else None
+        if low is not None and high is not None and low < high:
+            return low
+        return super().min_temp
+
+    @property
+    def max_temp(self) -> float:
+        """Return the maximum target temperature allowed by the thermostat."""
+        data = self.coordinator.data
+        low = data.target_temperature_min if data else None
+        high = data.target_temperature_max if data else None
+        if low is not None and high is not None and low < high:
+            return high
+        return super().max_temp
+
+    @property
     def hvac_mode(self) -> HVACMode:
         """Return the HVAC mode."""
         return HVACMode.HEAT
@@ -213,9 +234,11 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the thermostat's own settings as attributes."""
         data = self.coordinator.data
+        active_mode = data.active_mode
         return {
             "target_temperature": data.target_temperature,
             "floor_temperature": data.floor_temperature,
+            "active_mode": ACTIVE_MODES.get(active_mode, active_mode),
             "boost_remaining_minutes": data.boost.remaining_minutes,
             "boost_setpoint_minutes": data.boost.setpoint_minutes,
             "boost_offset_degrees": data.boost.offset_degrees,

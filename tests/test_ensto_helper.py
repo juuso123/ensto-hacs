@@ -147,6 +147,7 @@ class TestGetRealTimeDict:
         payload[4:6] = struct.pack("<h", 200)
         payload[6:8] = struct.pack("<h", 400)
         payload[8] = 1
+        payload[13] = 2
         payload[14] = 2
         payload[15] = 1
         payload[16:18] = struct.pack("<H", 60)
@@ -159,6 +160,7 @@ class TestGetRealTimeDict:
         assert result["roomTemperature"] == 20.0
         assert result["floorTemperature"] == 40.0
         assert result["heat"] is True
+        assert result["activeMode"] == 2
         assert result["heatingMode"] == 2
         assert result["boostEnabled"] is True
         assert result["boostSetpointMinutes"] == 60
@@ -270,6 +272,28 @@ class TestGetSensorDict:
         result = await ensto_helper.get_sensor_dict(client)
 
         assert result["sensorTypeName"] == "Unknown (99)"
+
+
+class TestGetTemperatureLimits:
+    """Test get_temperature_limits."""
+
+    async def test_parses_limits(self) -> None:
+        payload = struct.pack("<hh", 500, 5000)
+        client = _client_with_reads(
+            {ensto_helper.TEMPERATURE_LIMITS_UUID: payload}
+        )
+
+        result = await ensto_helper.get_temperature_limits(client)
+
+        assert result == {"low": 5.0, "high": 50.0}
+
+    async def test_short_payload_raises(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.TEMPERATURE_LIMITS_UUID: b"\x01\x02"}
+        )
+
+        with pytest.raises(ValueError, match="expected at least 4"):
+            await ensto_helper.get_temperature_limits(client)
 
 
 class TestGetCalibrationDict:

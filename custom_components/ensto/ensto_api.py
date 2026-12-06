@@ -295,6 +295,12 @@ class EnstoApi:
                     "heating power",
                     b"",
                 ),
+                # Target temperature limits (drive climate min/max)
+                "temperature_limits": self._optional_read(
+                    ensto_helper.get_temperature_limits(client),
+                    "temperature limits",
+                    {},
+                ),
             }
 
             results = await asyncio.gather(
@@ -390,6 +396,9 @@ class EnstoApi:
         boost = _safe_get(independent_results, "boost", {})
         vacation = _safe_get(independent_results, "vacation", {})
         calendar_mode = _safe_get(independent_results, "calendar_mode", None)
+        temperature_limits = _safe_get(
+            independent_results, "temperature_limits", {}
+        )
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -438,6 +447,9 @@ class EnstoApi:
             floor_temperature=real_time.get("floorTemperature"),
             target_temperature=real_time.get("targetTemperature"),
             heating_mode=real_time.get("heatingMode"),
+            active_mode=real_time.get("activeMode"),
+            target_temperature_min=temperature_limits.get("low"),
+            target_temperature_max=temperature_limits.get("high"),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
             boost=boost_data,

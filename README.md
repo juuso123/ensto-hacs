@@ -12,8 +12,11 @@ installable via the built-in Home Assistant Marketplace.
     the floor sensor in floor mode, the room sensor otherwise
   - Boost and vacation functions exposed as presets
   - Heating/idle action from the thermostat relay state
+  - Target temperature range follows the limits stored on the thermostat
   - Optional external temperature and humidity sensors can replace the
     thermostat's own room reading
+- Select entity to change the thermostat's heating mode (floor, room,
+  combination, power, force)
 - Sensors: room temperature, floor temperature, target temperature, signal
   strength, energy today
 - Binary sensors: relay state, boost, calendar, vacation
@@ -103,9 +106,28 @@ possible:
 - **Current temperature** follows the thermostat's active heating mode:
   the floor sensor temperature in floor mode, the room sensor temperature
   otherwise. The heating/idle state is read from the thermostat relay.
+- **Target temperature range** follows the minimum and maximum limits
+  stored on the thermostat (read from its temperature limits setting), so
+  the slider in Home Assistant matches what the device actually accepts.
 - Extra attributes expose the thermostat's own settings: target, floor
-  temperature, boost remaining time/setpoint/offset, vacation period, and
-  calendar state.
+  temperature, active mode (`manual`, `calendar` or `vacation`), boost
+  remaining time/setpoint/offset, vacation period, and calendar state.
+
+### Heating mode
+
+Each thermostat also gets a **Heating mode** select entity (for example
+`select.kitchen_heating_mode`) that maps directly to the thermostat's own
+heating mode setting:
+
+- `floor` — regulates by the floor sensor
+- `room` — regulates by the room sensor
+- `combination` — regulates by both sensors
+- `power` — regulates by output percentage
+- `force` — forces the output to a fixed percentage
+
+Changing the option writes the new mode to the thermostat immediately.
+Use the `ensto.get_information` service to read back the active heating
+mode and other device details.
 
 ## External temperature and humidity sensors
 
@@ -113,9 +135,9 @@ If the thermostat is placed where its built-in reading is not ideal (for
 example behind a cabinet), you can use external sensor entities instead:
 
 1. Select the thermostat and choose **Configure**.
-2. Pick an external room temperature sensor (any sensor with device class
-   `temperature`) and optionally an external humidity sensor (device class
-   `humidity`).
+2. Pick an external room temperature sensor and optionally an external
+   humidity sensor. Any `sensor` entity can be chosen — device class is
+   not required.
 3. Save — the integration reloads and the climate entity now reports the
    external readings.
 

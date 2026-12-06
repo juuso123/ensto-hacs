@@ -510,6 +510,9 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     if active_relay_state not in (0, 1):
         raise ValueError(f"Invalid relay state: {active_relay_state}")
 
+    # Active mode: BYTE[12], 1=manual, 2=calendar, 3=vacation
+    active_mode = byte_sequence[13]
+
     # Active heating mode: BYTE[13], 1=Floor, 2=Room, 3=Combination, 4=Power, 5=Force
     active_heating_mode = byte_sequence[14]
 
@@ -529,6 +532,7 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
         "targetTemperature": round(target_temperature, 2),
         "floorTemperature": round(floor_temperature, 2),
         "heat": bool(active_relay_state),
+        "activeMode": active_mode,
         "heatingMode": active_heating_mode,
         "boostEnabled": bool(boost_mode_enabled),
         "boostSetpointMinutes": boost_setpoint_minutes,
@@ -881,6 +885,20 @@ async def get_vacation_dict(
     return result
 
 
+async def get_temperature_limits(client: BleakClient) -> dict[str, Any]:
+    """Read the allowed target temperature limits."""
+    limits_bytes = await client.read_gatt_char(TEMPERATURE_LIMITS_UUID)
+    validate_gatt_length(limits_bytes, 4, TEMPERATURE_LIMITS_UUID)
+
+    (low,) = struct.unpack("<h", limits_bytes[0:2])
+    (high,) = struct.unpack("<h", limits_bytes[2:4])
+
+    result = {"low": low / 100, "high": high / 100}
+
+    _LOGGER.debug("Temperature limits: %s", result)
+    return result
+
+
 async def get_information_dict(
     client: BleakClient,
     device_name: str,
@@ -900,11 +918,7 @@ async def get_information_dict(
     validate_gatt_length(adaptive_bytes, 1, ADAPTIVE_CONTROL_UUID)
     adaptive = adaptive_bytes[0]
 
-    limits_bytes = await client.read_gatt_char(TEMPERATURE_LIMITS_UUID)
-    validate_gatt_length(limits_bytes, 4, TEMPERATURE_LIMITS_UUID)
-
-    low, = struct.unpack("<h", limits_bytes[0:2])
-    high, = struct.unpack("<h", limits_bytes[2:4])
+    temperature_limits = await get_temperature_limits(client)
 
     heating_mode_json_dict = await get_heating_mode(client)
 
@@ -914,10 +928,7 @@ async def get_information_dict(
         "heatingPower": power,
         "sensor": sensor_json_dict,
         "adaptive": adaptive,
-        "temperatureLimits": {
-            "low": low / 100,
-            "high": high / 100,
-        },
+        "temperatureLimits": temperature_limits,
         "datetime": date_time.isoformat(),
         "heatingMode": heating_mode_json_dict,
     }
