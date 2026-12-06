@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.5.0] - 2026-12-06
+
+- Add heating mode docs, device target temperature limits, and active mode attribute (b0d7778)
+- Create a release pull request instead of pushing directly to main (54cc12d)
+- Use bare entity selectors so the external sensor pickers render in the UI (d170a14)
+- Allow selecting any sensor entity as external temperature or humidity source (ecd19a1)
+- Stop applying the configured offset to temperature sensor states (8a4a144)
+- Apply the stored floor sensor offset to the reported floor temperature (c30a0bb)
+- Expose room calibration and floor sensor offset in get_information (0d491a4)
+- Log raw real-time data payload at debug level (bf6f1c3)
+- Allow selecting external sensors in the initial configuration flow (e9be196)
+- Add heating mode select entity with BLE write support (cac951c)
+- Add options to use external temperature and humidity sensors (cba0a33)
+- Report the temperature the thermostat regulates by in the climate entity (e53aa0f)
+- Use native temperature unit and current temperature when supported by HA (f356382)
+- Document climate entity and external sensor options in README (f9fe6bf)
+- Apply service review fixes: connection check, exception chaining, offset range, shared preamble (9363c9f)
+- Fix service rate limiter and skip slot consumption on failed calls (1d7c302)
+- Add climate entity exposing the thermostat's boost and vacation functions (a8d6576)
+- Shrink thermostat photo display size further (ec2a13d)
+- Display thermostat photo at smaller width (d295a25)
+- Use smaller JPEG for thermostat photo (9a61d5c)
+- Add compatible thermostats section with ECO16BT-E photo (ea9eb3b)
+- Describe thermostat pairing procedure with reset button and LED blink (8956216)
+- Document putting the thermostat in pairing mode before setup (f5a11e2)
+- Replace HACS install instructions with 2026.11 Marketplace flow (36d3b58)
+- Update README installation steps to current Home Assistant flow (ef4476b)
+
 ## [v0.4.0] - 2026-12-06
 
 - Generate changelog on release (03da271)
