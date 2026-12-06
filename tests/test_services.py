@@ -257,3 +257,107 @@ async def test_services_are_registered(
         SERVICE_SET_VACATION,
     ):
         assert hass.services.has_service(DOMAIN, service_name)
+
+
+async def test_rate_limit_blocks_immediate_second_call(
+    hass: HomeAssistant,
+    perform_action_mock: AsyncMock,
+) -> None:
+    """Test a second call to the same device within the window is rejected."""
+    device_id = await _setup_loaded_device(hass, perform_action_mock)
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_BOOST,
+        {
+            "device_id": [device_id],
+            "boost_enabled": False,
+        },
+        blocking=True,
+    )
+
+    with pytest.raises(HomeAssistantError, match="Rate limit exceeded"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_BOOST,
+            {
+                "device_id": [device_id],
+                "boost_enabled": False,
+            },
+            blocking=True,
+        )
+
+    perform_action_mock.assert_called_once_with("set_boost_off")
+
+
+async def test_rate_limit_not_consumed_by_failed_lookup(
+    hass: HomeAssistant,
+    perform_action_mock: AsyncMock,
+) -> None:
+    """Test a call for an unknown device does not consume the rate limit slot."""
+    device_id = await _setup_loaded_device(hass, perform_action_mock)
+
+    with pytest.raises(HomeAssistantError, match="not found"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_BOOST,
+            {
+                "device_id": ["unknown-device-id"],
+                "boost_enabled": False,
+            },
+            blocking=True,
+        )
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_BOOST,
+        {
+            "device_id": [device_id],
+            "boost_enabled": False,
+        },
+        blocking=True,
+    )
+
+    perform_action_mock.assert_called_once_with("set_boost_off")
+
+
+async def test_rate_limit_not_consumed_by_disconnected_device(
+    hass: HomeAssistant,
+    perform_action_mock: AsyncMock,
+) -> None:
+    """Test a call while disconnected does not consume the rate limit slot."""
+    device_id = await _setup_loaded_device(
+        hass, perform_action_mock, connected=False
+    )
+
+    with pytest.raises(HomeAssistantError, match="not connected"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_BOOST,
+            {
+                "device_id": [device_id],
+                "boost_enabled": False,
+            },
+            blocking=True,
+        )
+
+    from custom_components.ensto import services
+
+    services._last_triggered.clear()
+
+    coordinator = None
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        coordinator = entry.runtime_data
+    coordinator._connected = True
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_BOOST,
+        {
+            "device_id": [device_id],
+            "boost_enabled": False,
+        },
+        blocking=True,
+    )
+
+    perform_action_mock.assert_called_once_with("set_boost_off")

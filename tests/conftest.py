@@ -60,9 +60,9 @@ def reset_rate_limiter():
     """Reset the module-level service rate limiter between tests."""
     from custom_components.ensto import services
 
-    services._rate_limiter = None
+    services._last_triggered.clear()
     yield
-    services._rate_limiter = None
+    services._last_triggered.clear()
 
 
 def service_info(
