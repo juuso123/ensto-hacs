@@ -135,6 +135,33 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     assert entry.data == {CONF_ADDRESS: ADDRESS}
 
 
+async def test_user_flow_stores_external_sensor_entities(
+    hass: HomeAssistant,
+) -> None:
+    """Test that external sensor entities are stored in the entry data."""
+    result = await _start_user_flow(hass, [_service_info()])
+
+    with patch(
+        "custom_components.ensto.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_ADDRESS: ADDRESS,
+                "external_temperature_entity": "sensor.external_temp",
+                "external_humidity_entity": "sensor.external_hum",
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_ADDRESS: ADDRESS,
+        "external_temperature_entity": "sensor.external_temp",
+        "external_humidity_entity": "sensor.external_hum",
+    }
+
+
 async def test_user_flow_already_configured_aborts(hass: HomeAssistant) -> None:
     """Test that an already configured thermostat is not offered again."""
     entry = MockConfigEntry(

@@ -110,7 +110,7 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
                 CONF_EXTERNAL_TEMP_ENTITY,
                 CONF_EXTERNAL_HUMIDITY_ENTITY,
             )
-            if (entity_id := self.coordinator.config_entry.options.get(key))
+            if (entity_id := self._external_entity_id(key))
         ]
         if tracked:
             self.async_on_remove(
@@ -143,6 +143,11 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         """Return the humidity from the configured external sensor."""
         return self._external_humidity
 
+    def _external_entity_id(self, key: str) -> str | None:
+        """Return the configured external entity from options or data."""
+        entry = self.coordinator.config_entry
+        return entry.options.get(key) or entry.data.get(key) or None
+
     @property
     def _native_unit(self) -> str:
         """Return the native temperature unit across HA versions."""
@@ -153,9 +158,7 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
     @property
     def _external_temperature(self) -> float | None:
         """Return the temperature from the configured external sensor."""
-        entity_id = self.coordinator.config_entry.options.get(
-            CONF_EXTERNAL_TEMP_ENTITY
-        )
+        entity_id = self._external_entity_id(CONF_EXTERNAL_TEMP_ENTITY)
         value = _entity_state_value(self.hass, entity_id)
         if value is None:
             return None
@@ -167,9 +170,7 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
     @property
     def _external_humidity(self) -> float | None:
         """Return the humidity from the configured external sensor."""
-        entity_id = self.coordinator.config_entry.options.get(
-            CONF_EXTERNAL_HUMIDITY_ENTITY
-        )
+        entity_id = self._external_entity_id(CONF_EXTERNAL_HUMIDITY_ENTITY)
         return _entity_state_value(self.hass, entity_id)
 
     @property

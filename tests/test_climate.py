@@ -30,7 +30,9 @@ from .conftest import (
 climate = importlib.import_module("custom_components.ensto.climate")
 
 
-async def _setup_entry(hass, data=None, options=None) -> object:
+async def _setup_entry(
+    hass, data=None, options=None, entry_data=None
+) -> object:
     """Set up an Ensto config entry with mocked bluetooth and API."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -38,6 +40,7 @@ async def _setup_entry(hass, data=None, options=None) -> object:
         data={
             CONF_ADDRESS: ADDRESS,
             CONF_RESET_CODE: RESET_CODE,
+            **(entry_data or {}),
         },
         unique_id=NORMALIZED_ADDRESS,
         options=options or {},
@@ -273,6 +276,20 @@ async def test_external_temperature_sensor_overrides_current(hass) -> None:
     )
     await _setup_entry(
         hass, options={"external_temperature_entity": "sensor.external_temp"}
+    )
+
+    state = _climate(hass)
+    assert state.attributes["current_temperature"] == 21.0
+
+
+async def test_external_temperature_sensor_from_entry_data(hass) -> None:
+    """Test an external sensor chosen in the config flow is used."""
+    hass.states.async_set(
+        "sensor.external_temp", "21.0", {"unit_of_measurement": "°C"}
+    )
+    await _setup_entry(
+        hass,
+        entry_data={"external_temperature_entity": "sensor.external_temp"},
     )
 
     state = _climate(hass)

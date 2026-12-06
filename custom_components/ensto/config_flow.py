@@ -80,9 +80,17 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                     self._abort_if_unique_id_configured()
 
+                    data = {CONF_ADDRESS: info.address}
+                    for key in (
+                        CONF_EXTERNAL_TEMP_ENTITY,
+                        CONF_EXTERNAL_HUMIDITY_ENTITY,
+                    ):
+                        if value := user_input.get(key):
+                            data[key] = value
+
                     return self.async_create_entry(
                         title=f"{info.name} ({info.address})",
-                        data={CONF_ADDRESS: info.address},
+                        data=data,
                     )
 
         # Show scanning screen first
@@ -98,7 +106,25 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_ADDRESS): vol.In(device_list)
+                    vol.Required(CONF_ADDRESS): vol.In(device_list),
+                    vol.Optional(CONF_EXTERNAL_TEMP_ENTITY): vol.Any(
+                        "",
+                        None,
+                        selector.EntitySelector(
+                            selector.EntitySelectorConfig(
+                                domain="sensor", device_class="temperature"
+                            )
+                        ),
+                    ),
+                    vol.Optional(CONF_EXTERNAL_HUMIDITY_ENTITY): vol.Any(
+                        "",
+                        None,
+                        selector.EntitySelector(
+                            selector.EntitySelectorConfig(
+                                domain="sensor", device_class="humidity"
+                            )
+                        ),
+                    ),
                 }
             ),
             errors=errors,
@@ -205,7 +231,10 @@ class OptionsFlowHandler(OptionsFlow):
                     CONF_EXTERNAL_TEMP_ENTITY,
                     description={
                         "suggested_value": self.config_entry.options.get(
-                            CONF_EXTERNAL_TEMP_ENTITY
+                            CONF_EXTERNAL_TEMP_ENTITY,
+                            self.config_entry.data.get(
+                                CONF_EXTERNAL_TEMP_ENTITY
+                            ),
                         )
                     },
                 ): vol.Any(
@@ -221,7 +250,10 @@ class OptionsFlowHandler(OptionsFlow):
                     CONF_EXTERNAL_HUMIDITY_ENTITY,
                     description={
                         "suggested_value": self.config_entry.options.get(
-                            CONF_EXTERNAL_HUMIDITY_ENTITY
+                            CONF_EXTERNAL_HUMIDITY_ENTITY,
+                            self.config_entry.data.get(
+                                CONF_EXTERNAL_HUMIDITY_ENTITY
+                            ),
                         )
                     },
                 ): vol.Any(
