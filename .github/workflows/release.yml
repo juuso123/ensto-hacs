@@ -135,7 +135,7 @@ jobs:
           git checkout -B "$BRANCH"
           git add custom_components/ensto/manifest.json CHANGELOG.md
           git commit -m "Bump version to $VERSION and update changelog"
-          git push -u origin "$BRANCH"
+          git push --force-with-lease -u origin "$BRANCH"
 
           {
             echo "## Summary"
@@ -152,8 +152,14 @@ jobs:
             --json number --jq '.[0].number')
           if [ -n "$OPEN_PR" ]; then
             echo "Release PR #$OPEN_PR already exists; branch updated"
-          else
-            gh pr create \
-              --title "Release v$VERSION" \
-              --body-file /tmp/pr_body.md
+          elif ! gh pr create \
+            --title "Release v$VERSION" \
+            --body-file /tmp/pr_body.md
+          then
+            echo "::warning::Could not create the release pull request."
+            echo "If the error mentions 'GitHub Actions is not permitted to create or approve pull requests',"
+            echo "enable it under Settings > Actions > General > Workflow permissions >"
+            echo "'Allow GitHub Actions to create and approve pull requests'."
+            echo "The release branch was pushed; open the pull request manually at:"
+            echo "https://github.com/${GITHUB_REPOSITORY}/compare/main...$BRANCH"
           fi
