@@ -3,7 +3,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 from typing import Any, TypeVar
 
@@ -31,6 +31,11 @@ MAX_RETRIES = 3
 RETRY_DELAY = 2
 GATT_TIMEOUT = 10
 CONNECTION_TIMEOUT = 30
+
+# The device clock must be set on first connection (spec 2.2.2) and drifts
+# over time. Sync when off by more than this, at most once per interval.
+DATETIME_SYNC_THRESHOLD = timedelta(seconds=60)
+DATETIME_SYNC_MIN_INTERVAL = timedelta(hours=1)
 
 
 class EnstoError(Exception):
@@ -68,6 +73,8 @@ class EnstoApi:
 
         if not self._reset_code:
             raise ValueError("Ensto reset code is empty")
+
+        self._last_time_sync: datetime | None = None
 
 
 
@@ -320,6 +327,8 @@ class EnstoApi:
                 # Get current datetime for calendar header
                 date_time = await ensto_helper.get_datetime(client)
 
+                await self._maybe_sync_datetime(client, date_time)
+
                 # Read calendar name (requires write to control char)
                 calendar_name_task = self._optional_read(
                     ensto_helper.get_calendar_name(client),
@@ -471,6 +480,52 @@ class EnstoApi:
 
         return await self._with_connection(
             lambda client: self._get_bluetooth_data(client, rssi)
+        )
+
+    async def _maybe_sync_datetime(
+        self,
+        client: BleakClient,
+        device_time: datetime,
+    ) -> None:
+        """Synchronize the thermostat wall clock with Home Assistant time.
+
+        Best-effort: failures are logged and retried no more than once per
+        DATETIME_SYNC_MIN_INTERVAL.
+        """
+        now = dt_util.now()
+
+        try:
+            drift = abs((device_time - now).total_seconds())
+        except TypeError:
+            _LOGGER.warning(
+                "Thermostat returned a naive datetime, skipping clock sync"
+            )
+            return
+
+        if drift <= DATETIME_SYNC_THRESHOLD.total_seconds():
+            return
+
+        if (
+            self._last_time_sync is not None
+            and now - self._last_time_sync < DATETIME_SYNC_MIN_INTERVAL
+        ):
+            return
+
+        self._last_time_sync = now
+
+        try:
+            await ensto_helper.set_datetime(client, now.replace(microsecond=0))
+        except Exception as err:
+            _LOGGER.warning(
+                "Failed to sync thermostat clock (off by %.0f seconds): %s",
+                drift,
+                err,
+            )
+            return
+
+        _LOGGER.info(
+            "Synchronized thermostat clock (device was off by %.0f seconds)",
+            drift,
         )
 
     async def get_all_information(self) -> dict[str, Any]:
