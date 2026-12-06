@@ -23,6 +23,15 @@ HEATING_MODES: Final = {
 }
 MODE_BY_VALUE: Final = {value: key for key, value in HEATING_MODES.items()}
 
+# Heating modes that regulate by output percentage; the output percentage
+# sensors only carry values in these modes (spec 2.2.23 BYTE[2]/BYTE[19]).
+OUTPUT_REGULATION_MODES: Final = frozenset(
+    {
+        HEATING_MODES["power"],
+        HEATING_MODES["force"],
+    }
+)
+
 ACTIVE_MODES: Final = {
     "manual": 1,
     "calendar": 2,

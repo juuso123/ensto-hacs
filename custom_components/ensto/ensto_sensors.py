@@ -8,7 +8,7 @@ from homeassistant.components.sensor import SensorEntity, SensorEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ACTIVE_MODE_BY_VALUE, MODE_BY_VALUE
+from .const import ACTIVE_MODE_BY_VALUE, MODE_BY_VALUE, OUTPUT_REGULATION_MODES
 from .coordinator import EnstoBluetoothDeviceCoordinator
 from .models import (
     EnstoThermostatBoostData,
@@ -102,6 +102,19 @@ class EnstoBluetoothThermostatActiveModeSensor(EnstoBluetoothThermostatSensor):
             return None
 
         return ACTIVE_MODE_BY_VALUE.get(data.active_mode)
+
+
+class EnstoBluetoothThermostatOutputPercentageSensor(EnstoBluetoothThermostatSensor):
+    """Output percentage sensor, only meaningful in power/force modes."""
+
+    @property
+    def available(self) -> bool:
+        """Return True only when the thermostat regulates by percentage."""
+        data: EnstoThermostatData = self.coordinator.data
+        if data is None or data.heating_mode not in OUTPUT_REGULATION_MODES:
+            return False
+
+        return getattr(data, self.entity_description.key, None) is not None
 
 
 class EnstoBluetoothThermostatBoostRemainingSensor(EnstoBluetoothThermostatSensor):

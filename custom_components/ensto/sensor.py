@@ -34,6 +34,7 @@ from .ensto_sensors import (
     EnstoBluetoothThermostatActiveModeSensor,
     EnstoBluetoothThermostatBoostRemainingSensor,
     EnstoBluetoothThermostatHeatingModeSensor,
+    EnstoBluetoothThermostatOutputPercentageSensor,
     EnstoBluetoothThermostatSensor,
     EnstoSensor,
 )
@@ -177,6 +178,13 @@ async def async_setup_entry(
         elif description.key == EnstoSensor.BOOST_REMAINING_MINUTES:
             entities.append(
                 EnstoBluetoothThermostatBoostRemainingSensor(coordinator, description)
+            )
+        elif description.key in (
+            EnstoSensor.TARGET_PERCENTAGE,
+            EnstoSensor.POTENTIOMETER_PERCENTAGE,
+        ):
+            entities.append(
+                EnstoBluetoothThermostatOutputPercentageSensor(coordinator, description)
             )
         else:
             entities.append(EnstoBluetoothThermostatSensor(coordinator, description))

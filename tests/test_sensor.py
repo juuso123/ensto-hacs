@@ -235,7 +235,11 @@ async def test_output_percentage_sensors(
     """Test the target and potentiometer percentage sensors."""
     await _create_entry_with_data(
         hass,
-        thermostat_data(target_percentage=75, potentiometer_percentage=42),
+        thermostat_data(
+            heating_mode=4,
+            target_percentage=75,
+            potentiometer_percentage=42,
+        ),
     )
 
     target = hass.states.get("sensor.kitchen_target_percentage")
@@ -249,13 +253,45 @@ async def test_output_percentage_sensors(
     assert float(potentiometer.state) == 42
 
 
+async def test_output_percentage_sensors_unavailable_in_temperature_modes(
+    hass: HomeAssistant,
+) -> None:
+    """The percentage sensors are hidden unless the device regulates by %."""
+    entry = await _create_entry_with_data(
+        hass,
+        thermostat_data(
+            heating_mode=1,
+            target_percentage=75,
+            potentiometer_percentage=42,
+        ),
+    )
+
+    assert hass.states.get("sensor.kitchen_target_percentage").state == "unavailable"
+    assert (
+        hass.states.get("sensor.kitchen_potentiometer_percentage").state
+        == "unavailable"
+    )
+
+    coordinator = entry.runtime_data
+    coordinator.data.heating_mode = 5
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.kitchen_target_percentage").state == "75"
+    assert hass.states.get("sensor.kitchen_potentiometer_percentage").state == "42"
+
+
 async def test_output_percentage_sensors_unavailable_when_missing(
     hass: HomeAssistant,
 ) -> None:
     """The percentage sensors are unavailable when the device omits them."""
     await _create_entry_with_data(
         hass,
-        thermostat_data(target_percentage=None, potentiometer_percentage=None),
+        thermostat_data(
+            heating_mode=4,
+            target_percentage=None,
+            potentiometer_percentage=None,
+        ),
     )
 
     assert hass.states.get("sensor.kitchen_target_percentage").state == "unavailable"
