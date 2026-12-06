@@ -12,6 +12,9 @@ CONF_TEMPERATURE_OFFSET: Final = "temperature_offset"
 # Options
 CONF_EXTERNAL_TEMP_ENTITY: Final = "external_temperature_entity"
 CONF_EXTERNAL_HUMIDITY_ENTITY: Final = "external_humidity_entity"
+CONF_HEATING_POWER: Final = "heating_power"
+CONF_FLOOR_AREA: Final = "floor_area"
+CONF_SENSOR_TYPE: Final = "sensor_type"
 
 # Heating modes (thermostat heating mode setting)
 HEATING_MODES: Final = {
@@ -63,3 +66,15 @@ ATTR_ENABLED: Final = "enabled"
 
 # Defaults
 DEFAULT_TEMPERATURE_OFFSET: Final = 2
+
+# Floor sensor types (spec 2.2.10, stored per type number)
+FLOOR_SENSOR_TYPES: Final = {
+    1: "6,8kOhm",
+    2: "10kOhm",
+    3: "12kOhm",
+    4: "15kOhm",
+    5: "20kOhm",
+    6: "33kOhm",
+    7: "47kOhm",
+}
+FLOOR_SENSOR_TYPE_NAMES: Final = list(FLOOR_SENSOR_TYPES.values())

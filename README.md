@@ -22,6 +22,9 @@ installable via the built-in Home Assistant Marketplace.
   when the heating mode is power or force), active mode, boost remaining
   time (while boost is active), heating power, signal strength, energy
   today
+- Optional overrides for the device's heating power, floor area and floor
+  sensor type in the integration options — the heating power override is
+  used when calculating energy usage
 - Binary sensors: relay state, boost, calendar, vacation, alarm
   (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
@@ -160,6 +163,24 @@ falls back to the thermostat's own reading. Temperature sensors reporting
 in °F are converted to °C. Note that the external sensor changes only what
 Home Assistant displays; the thermostat itself always controls by its own
 sensors.
+
+## Device settings options
+
+The integration normally reads the device's own settings for heating
+power, floor area and floor sensor type. To override them (for example
+when the thermostat is not paired with the manufacturer app), select the
+thermostat and choose **Configure**:
+
+- **Heating power (W)** — the rated heating power used when converting
+  the thermostat's duty-cycle data into energy values. Leave empty to use
+  the value stored on the thermostat.
+- **Floor area (m²)** — the heated floor area shown in the floor area
+  sensor. Leave empty to use the device value.
+- **Floor sensor type** — the floor sensor model (for example `47kOhm`),
+  shown in the floor sensor type sensor. Leave empty to use the device
+  value.
+
+Empty fields always mean "use the value read from the thermostat".
 
 ## Development
 
