@@ -68,9 +68,10 @@ Home Assistant installs the Python requirements (`bleak`,
 1. Make sure a Bluetooth adapter is working on the host (or an ESPHome
    [Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html) is
    within range of the thermostat).
-2. Put the thermostat into pairing mode by pressing the **Bluetooth pair
-   button** on the thermostat. The thermostat only advertises itself to
-   Home Assistant while pairing mode is active.
+2. Put the thermostat into pairing mode: press the **BLE reset button** for
+   more than 0.5 seconds — the blue LED starts to blink in 0.5 second
+   periods. The thermostat only advertises itself to Home Assistant while
+   pairing mode is active.
 3. Go to **Settings → Devices & services**. Home Assistant shows a
    discovered **Ensto** card — select **Configure** (or use **Add
    Integration** → **Ensto**).
