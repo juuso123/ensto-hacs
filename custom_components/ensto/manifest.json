@@ -14,5 +14,5 @@
     "python-dateutil>=2.8.2",
     "sensor-state-data>=0.3.1"
   ],
-  "version": "0.3.2"
+  "version": "0.4.0"
 }
