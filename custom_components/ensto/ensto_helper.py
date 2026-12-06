@@ -34,6 +34,7 @@ TEMPERATURE_LIMITS_UUID = "89b4c78f-6d5e-4cfa-8e81-4eca9738bbfd"
 DATE_TIME_UUID = "b43f918a-b084-45c8-9b60-df648c4a4a1e"
 DAYLIGHT_SAVING_UUID = "e4f66642-ed89-4c73-be57-2158c225bbde"
 HEATING_MODE_UUID = "4eb1d6a2-19e0-4809-ba55-4a94e7d9b763"
+CALIBRATION_UUID = "1eca4351-b264-4db6-9c59-af4341d6ce69"
 
 # Characteristics used for writes
 FACTORY_RESET_ID_UUID = "f366dddb-ebe2-43ee-83c0-472ded74c8fa"
@@ -406,7 +407,34 @@ async def get_sensor_dict(client: BleakClient) -> dict[str, Any]:
         "sensorTypeName": sensor_type_name,
     }
 
+    if len(byte_sequence) >= 13:
+        (b_value,) = struct.unpack("<H", byte_sequence[3:5])
+        (resistance_at_25c,) = struct.unpack("<H", byte_sequence[9:11])
+        (floor_offset_raw,) = struct.unpack("<h", byte_sequence[11:13])
+        result.update(
+            {
+                "sensorBValue": b_value,
+                "sensorResistanceAt25C": resistance_at_25c,
+                "floorSensorOffset": floor_offset_raw / 10,
+            }
+        )
+
     _LOGGER.debug("Sensor type: %s", result)
+    return result
+
+
+async def get_calibration_dict(client: BleakClient) -> dict[str, Any]:
+    """Read the room temperature calibration value."""
+    byte_sequence = await client.read_gatt_char(CALIBRATION_UUID)
+    validate_gatt_length(byte_sequence, 2, CALIBRATION_UUID)
+
+    calibration_raw, = struct.unpack("<h", byte_sequence[0:2])
+    if not -50 <= calibration_raw <= 50:
+        raise ValueError(f"Invalid calibration value: {calibration_raw}")
+
+    result = {"roomCalibration": calibration_raw / 10}
+
+    _LOGGER.debug("Calibration: %s", result)
     return result
 
 
@@ -979,6 +1007,7 @@ async def get_json_dict(client: BleakClient) -> dict[str, Any]:
     real_time_json_dict = await get_real_time_dict(client)
     monitoring_json_dict = await get_monitoring_dict(client)
     real_time_power_json_dict = await get_realtime_power_dict(client)
+    calibration_json_dict = await get_calibration_dict(client)
 
     calendar_mode = await get_calendar_mode(client)
     calendar_json_dict = await get_calendar_day_dict(
@@ -1003,6 +1032,7 @@ async def get_json_dict(client: BleakClient) -> dict[str, Any]:
             "days": calendar_json_dict,
         },
         "power": real_time_power_json_dict,
+        "calibration": calibration_json_dict,
     }
 
     result.update(monitoring_json_dict)

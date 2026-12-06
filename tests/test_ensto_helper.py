@@ -210,6 +210,74 @@ class TestGetBoostDict:
             await ensto_helper.get_boost_dict(client)
 
 
+class TestGetSensorDict:
+    """Test get_sensor_dict."""
+
+    async def test_parses_full_sensor_payload(self) -> None:
+        payload = struct.pack("<BHHHHHh", 7, 1000, 4300, 180, 4000, 47000, -20)
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: payload})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorType"] == 7
+        assert result["sensorTypeName"] == "47kOhm"
+        assert result["sensorBValue"] == 4300
+        assert result["sensorResistanceAt25C"] == 47000
+        assert result["floorSensorOffset"] == -2.0
+
+    async def test_short_payload_returns_type_only(self) -> None:
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: b"\x02"})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorType"] == 2
+        assert result["sensorTypeName"] == "10kOhm"
+        assert "floorSensorOffset" not in result
+
+    async def test_unknown_type_reports_raw_value(self) -> None:
+        client = _client_with_reads({ensto_helper.SENSOR_TYPE_UUID: b"\x63"})
+
+        result = await ensto_helper.get_sensor_dict(client)
+
+        assert result["sensorTypeName"] == "Unknown (99)"
+
+
+class TestGetCalibrationDict:
+    """Test get_calibration_dict."""
+
+    async def test_parses_positive_calibration(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", 20)}
+        )
+
+        result = await ensto_helper.get_calibration_dict(client)
+
+        assert result == {"roomCalibration": 2.0}
+
+    async def test_parses_negative_calibration(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", -20)}
+        )
+
+        result = await ensto_helper.get_calibration_dict(client)
+
+        assert result == {"roomCalibration": -2.0}
+
+    async def test_out_of_range_raises(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.CALIBRATION_UUID: struct.pack("<h", 51)}
+        )
+
+        with pytest.raises(ValueError, match="Invalid calibration"):
+            await ensto_helper.get_calibration_dict(client)
+
+    async def test_short_payload_raises(self) -> None:
+        client = _client_with_reads({ensto_helper.CALIBRATION_UUID: b"\x14"})
+
+        with pytest.raises(ValueError, match="expected at least 2"):
+            await ensto_helper.get_calibration_dict(client)
+
+
 class TestGetVacationDict:
     """Test get_vacation_dict."""
 
