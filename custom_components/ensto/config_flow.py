@@ -6,10 +6,15 @@ import logging
 from typing import Any
 
 from homeassistant.components.bluetooth import async_discovered_service_info
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import AbortFlow, FlowResult
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
 import voluptuous as vol
@@ -42,24 +47,9 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
         """Get the options flow for this handler."""
         return OptionsFlowHandler()
 
-    async def async_migrate_entry(
-        self, config_entry: ConfigEntry, version: int
-    ) -> bool:
-        """Migrate a config entry from an older version to a newer version."""
-        _LOGGER.debug(
-            "Migrating Ensto config entry %s from version %s to version %s",
-            config_entry.entry_id,
-            version,
-            self.VERSION,
-        )
-
-        # No migrations needed for version 1
-        # Add migration logic here when increasing VERSION
-        return True
-
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle user initialized flow."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -120,7 +110,6 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
-            description_placeholders={"count": len(device_list)},
         )
 
     async def async_step_scan(self, user_input=None):
@@ -207,7 +196,7 @@ class OptionsFlowHandler(OptionsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Show options form."""
         if user_input is not None:
             # The flow manager applies this to config_entry.options itself.

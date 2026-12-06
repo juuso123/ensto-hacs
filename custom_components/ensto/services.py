@@ -122,11 +122,10 @@ def _resolve_coordinator(
     hass: HomeAssistant,
     device_id: str,
 ) -> EnstoBluetoothDeviceCoordinator:
-    """Resolve the loaded coordinator, require a connection, and rate limit."""
+    """Resolve the loaded coordinator and require a connection."""
     coordinator, _ = _get_coordinator(hass, device_id)
     if not coordinator.connected:
         raise HomeAssistantError(f"Device {device_id} is not connected")
-    _check_rate_limit(device_id)
     return coordinator
 
 async def register_device_services(
@@ -205,12 +204,15 @@ async def handle_set_boost(
                     "setpoint_minutes must be between 0 and 120"
                 )
 
+            _check_rate_limit(device_id)
+
             await coordinator.async_perform_action(
                 "set_boost",
                 temperature_offset,
                 setpoint_minutes,
             )
         else:
+            _check_rate_limit(device_id)
             await coordinator.async_perform_action("set_boost_off")
 
     except EnstoError as err:
@@ -233,6 +235,8 @@ async def handle_get_information(
     device_id = call.data["device_id"][0]
 
     coordinator = _resolve_coordinator(hass, device_id)
+
+    _check_rate_limit(device_id)
 
     try:
         return await coordinator.async_perform_action(
@@ -257,6 +261,8 @@ async def handle_set_vacation(
     date_to = call.data[ATTR_DATE_TO]
     offset_temperature = call.data.get(ATTR_OFFSET_TEMPERATURE, 0.0)
     enabled = call.data.get(ATTR_ENABLED, True)
+
+    _check_rate_limit(device_id)
 
     try:
         await coordinator.async_perform_action(

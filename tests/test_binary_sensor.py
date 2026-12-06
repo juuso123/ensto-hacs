@@ -53,7 +53,7 @@ async def test_relay_state_on(
     relay = hass.states.get("binary_sensor.kitchen_relay_state")
     assert relay is not None
     assert relay.state == "on"
-    assert relay.attributes["device_class"] == "power"
+    assert relay.attributes["device_class"] == "heat"
 
 
 async def test_relay_state_off(
@@ -91,6 +91,21 @@ async def test_boost_binary_sensor_off(
     boost = hass.states.get("binary_sensor.kitchen_boost")
     assert boost is not None
     assert boost.state == "off"
+
+
+async def test_boost_binary_sensor_unavailable_when_read_failed(
+    hass: HomeAssistant,
+) -> None:
+    """Test the boost binary sensor is unavailable without a boost read."""
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    coordinator.data.boost = type(coordinator.data.boost)()
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    boost = hass.states.get("binary_sensor.kitchen_boost")
+    assert boost is not None
+    assert boost.state == "unavailable"
 
 
 async def test_calendar_binary_sensor(

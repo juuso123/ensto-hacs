@@ -290,6 +290,38 @@ async def test_rate_limit_blocks_immediate_second_call(
     perform_action_mock.assert_called_once_with("set_boost_off")
 
 
+async def test_rate_limit_not_consumed_by_invalid_boost(
+    hass: HomeAssistant,
+    perform_action_mock: AsyncMock,
+) -> None:
+    """Test a rejected boost call does not consume the rate limit slot."""
+    device_id = await _setup_loaded_device(hass, perform_action_mock)
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_BOOST,
+            {
+                "device_id": [device_id],
+                "boost_enabled": True,
+            },
+            blocking=True,
+        )
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_BOOST,
+        {
+            "device_id": [device_id],
+            "boost_enabled": True,
+            "setpoint_minutes": 30,
+        },
+        blocking=True,
+    )
+
+    perform_action_mock.assert_awaited_once_with("set_boost", 2.0, 30)
+
+
 async def test_rate_limit_not_consumed_by_failed_lookup(
     hass: HomeAssistant,
     perform_action_mock: AsyncMock,
