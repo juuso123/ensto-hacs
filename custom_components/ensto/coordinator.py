@@ -18,7 +18,13 @@ from homeassistant.helpers.update_coordinator import (
 )
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_TEMPERATURE_OFFSET, DOMAIN
+from .const import (
+    CONF_CONNECTED,
+    CONF_CONNECTION_FAIL_COUNT,
+    CONF_LAST_SUCCESS,
+    CONF_TEMPERATURE_OFFSET,
+    DOMAIN,
+)
 from .ensto_api import EnstoApi, EnstoError
 from .models import EnstoThermostatData
 
@@ -41,12 +47,8 @@ ALLOWED_ACTIONS = frozenset(
 )
 
 # =============================================================================
-# STATE PERSISTENCE KEYS
-# These are stored in config_entry.data to survive restarts
+# STATE PERSISTENCE KEYS (stored in config_entry.data, see const.py)
 # =============================================================================
-CONF_LAST_SUCCESS = "last_success"
-CONF_CONNECTION_FAIL_COUNT = "connection_fail_count"
-CONF_CONNECTED = "connected"
 
 class EnstoBluetoothDeviceCoordinator(
     DataUpdateCoordinator[EnstoThermostatData]
@@ -77,9 +79,10 @@ class EnstoBluetoothDeviceCoordinator(
 
          # Initialize from persisted state or defaults
         self._connected = self._load_state(CONF_CONNECTED, False)
-        self._last_success = self._load_state(CONF_LAST_SUCCESS, None)
+        self._last_success: datetime | None = None
         self._last_attempt: dt_util.utcnow() | None = None
         self._connection_fail_count = self._load_state(CONF_CONNECTION_FAIL_COUNT, 0)
+        self._discard_stale_last_success()
 
         # Transient state (not persisted across restarts)
         self._rssi_history: deque[float] = deque(maxlen=RSSI_SAMPLES)
@@ -109,16 +112,23 @@ class EnstoBluetoothDeviceCoordinator(
 
     def _load_state(self, key: str, default: Any) -> Any:
         """Load a state value from config entry data."""
-        try:
-            value = self._config_entry.data.get(key)
-            if value is not None:
-                # Handle datetime serialization
-                if key == CONF_LAST_SUCCESS and isinstance(value, str):
-                    return dt_util.parse_datetime(value)
-                return value
-        except Exception:
-            _LOGGER.debug("Failed to load state %s, using default", key, exc_info=True)
-        return default
+        value = self._config_entry.data.get(key)
+        return value if value is not None else default
+
+    def _discard_stale_last_success(self) -> None:
+        """Drop the obsolete last_success key written by earlier versions."""
+        if self._hass is None or self._config_entry is None:
+            return
+        if CONF_LAST_SUCCESS not in self._config_entry.data:
+            return
+        self._hass.config_entries.async_update_entry(
+            self._config_entry,
+            data={
+                key: value
+                for key, value in self._config_entry.data.items()
+                if key != CONF_LAST_SUCCESS
+            },
+        )
 
     def _save_state(self, key: str, value: Any) -> None:
         """Save a state value to config entry data."""
@@ -146,9 +156,12 @@ class EnstoBluetoothDeviceCoordinator(
             _LOGGER.warning("Failed to save state %s", key, exc_info=True)
 
     def _save_all_state(self) -> None:
-        """Save all persistent state to config entry."""
+        """Save persistent state to the config entry.
+
+        Only connection transitions change these values, so successful
+        updates do not rewrite the config entry on every poll.
+        """
         self._save_state(CONF_CONNECTED, self._connected)
-        self._save_state(CONF_LAST_SUCCESS, self._last_success)
         self._save_state(CONF_CONNECTION_FAIL_COUNT, self._connection_fail_count)
 
 
@@ -180,8 +193,6 @@ class EnstoBluetoothDeviceCoordinator(
 
         except EnstoError as err:
             self._record_update_failure()
-            # Persist state
-            self._save_all_state()
             raise UpdateFailed(
                 f"Failed to update {self._device_name}: {err}"
             ) from err
@@ -190,8 +201,6 @@ class EnstoBluetoothDeviceCoordinator(
             # Preserve unexpected exceptions so Home Assistant can log
             # the traceback, while still updating our diagnostics.
             self._record_update_failure()
-            # Persist state
-            self._save_all_state()
             raise
 
     def _record_update_failure(self) -> None:
@@ -236,6 +245,7 @@ class EnstoBluetoothDeviceCoordinator(
             "set_boost",
             "set_boost_off",
             "set_heating_mode",
+            "set_vacation",
         }:
             await self.async_request_refresh()
 
@@ -286,9 +296,8 @@ class EnstoBluetoothDeviceCoordinator(
             # Add persistence metadata
             "state_persisted": True,
             "persistence_keys": [
-                CONF_LAST_SUCCESS,
-                CONF_CONNECTION_FAIL_COUNT,
                 CONF_CONNECTED,
+                CONF_CONNECTION_FAIL_COUNT,
             ],
         }
     

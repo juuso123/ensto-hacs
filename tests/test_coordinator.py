@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -11,6 +11,9 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ensto.const import (
+    CONF_CONNECTED,
+    CONF_CONNECTION_FAIL_COUNT,
+    CONF_LAST_SUCCESS,
     CONF_RESET_CODE,
     CONF_TEMPERATURE_OFFSET,
     DOMAIN,
@@ -124,6 +127,61 @@ async def test_perform_action_rejects_unknown_action(
     """Test that unknown API actions are rejected."""
     with pytest.raises(ValueError, match="not allowed"):
         await coordinator.async_perform_action("not_an_action")
+
+
+async def test_perform_action_refreshes_after_write(
+    coordinator: EnstoBluetoothDeviceCoordinator,
+) -> None:
+    """Test that write actions, including set_vacation, trigger a refresh."""
+    refresh_mock = AsyncMock()
+    coordinator.async_request_refresh = refresh_mock
+
+    with patch.object(
+        coordinator._api, "set_vacation", new=AsyncMock()
+    ) as action_mock:
+        await coordinator.async_perform_action(
+            "set_vacation", "2026-01-02", "2026-01-09", 1.5, True
+        )
+
+    action_mock.assert_awaited_once()
+    refresh_mock.assert_awaited_once()
+
+
+async def test_state_persisted_only_on_transitions(
+    coordinator: EnstoBluetoothDeviceCoordinator,
+) -> None:
+    """Test successful updates do not rewrite the config entry every poll."""
+    entry = coordinator._config_entry
+
+    with patch(
+        "custom_components.ensto.ensto_api.EnstoApi.get_data",
+        return_value=thermostat_data(),
+    ):
+        await coordinator._async_update_data()
+        data_after_first = dict(entry.data)
+        await coordinator._async_update_data()
+
+    assert dict(entry.data) == data_after_first
+    assert entry.data[CONF_CONNECTED] is True
+    assert entry.data[CONF_CONNECTION_FAIL_COUNT] == 0
+    assert CONF_LAST_SUCCESS not in entry.data
+
+
+async def test_failure_transitions_persisted(
+    coordinator: EnstoBluetoothDeviceCoordinator,
+) -> None:
+    """Test a failed update persists the disconnected state."""
+    entry = coordinator._config_entry
+
+    with patch(
+        "custom_components.ensto.ensto_api.EnstoApi.get_data",
+        side_effect=EnstoError("boom"),
+    ):
+        with pytest.raises(UpdateFailed):
+            await coordinator._async_update_data()
+
+    assert entry.data[CONF_CONNECTED] is False
+    assert entry.data[CONF_CONNECTION_FAIL_COUNT] == 1
 
 
 async def test_temperature_offset(

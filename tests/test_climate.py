@@ -274,9 +274,7 @@ async def test_set_preset_vacation_enables_stored_period(hass) -> None:
     coordinator = entry.runtime_data
 
     perform_action_mock = AsyncMock()
-    refresh_mock = AsyncMock()
     coordinator.async_perform_action = perform_action_mock
-    coordinator.async_request_refresh = refresh_mock
 
     await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
         "vacation"
@@ -289,7 +287,6 @@ async def test_set_preset_vacation_enables_stored_period(hass) -> None:
         1.5,
         True,
     )
-    refresh_mock.assert_awaited_once()
 
 
 async def test_set_preset_none_disables_boost_and_vacation(hass) -> None:
@@ -298,9 +295,7 @@ async def test_set_preset_none_disables_boost_and_vacation(hass) -> None:
     coordinator = entry.runtime_data
 
     perform_action_mock = AsyncMock()
-    refresh_mock = AsyncMock()
     coordinator.async_perform_action = perform_action_mock
-    coordinator.async_request_refresh = refresh_mock
 
     await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
         "none"
@@ -313,7 +308,6 @@ async def test_set_preset_none_disables_boost_and_vacation(hass) -> None:
     assert calls[1].args[2] == datetime(2026, 1, 9, 8, 30)
     assert calls[1].args[3] == 1.5
     assert calls[1].args[4] is False
-    assert refresh_mock.await_count == 1
 
 
 async def test_set_preset_vacation_without_stored_period_raises(hass) -> None:
