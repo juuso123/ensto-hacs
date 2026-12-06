@@ -27,6 +27,10 @@ from .coordinator import EnstoBluetoothDeviceCoordinator
 BOOST_DURATION_FALLBACK_MINUTES = 30
 PRESET_VACATION = "vacation"
 
+_SUPPORTS_NATIVE_TEMPERATURE = hasattr(
+    ClimateEntity, "native_temperature_unit"
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -48,7 +52,10 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
 
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if _SUPPORTS_NATIVE_TEMPERATURE:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_hvac_modes = [HVACMode.HEAT]
     _attr_supported_features = ClimateEntityFeature.PRESET_MODE
@@ -63,10 +70,19 @@ class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
         self._attr_unique_id = f"{coordinator.address}_climate"
         self._attr_device_info = coordinator.device_info
 
-    @property
-    def current_temperature(self) -> float | None:
-        """Return the room temperature measured by the thermostat."""
-        return self.coordinator.data.room_temperature
+    if _SUPPORTS_NATIVE_TEMPERATURE:
+
+        @property
+        def native_current_temperature(self) -> float | None:
+            """Return the room temperature measured by the thermostat."""
+            return self.coordinator.data.room_temperature
+
+    else:
+
+        @property
+        def current_temperature(self) -> float | None:
+            """Return the room temperature measured by the thermostat."""
+            return self.coordinator.data.room_temperature
 
     @property
     def hvac_mode(self) -> HVACMode:
