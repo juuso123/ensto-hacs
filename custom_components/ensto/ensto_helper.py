@@ -976,6 +976,24 @@ async def get_datetime(client: BleakClient) -> datetime:
         ) from err
 
 
+async def set_datetime(client: BleakClient, date_time: datetime) -> None:
+    """Write the thermostat wall clock.
+
+    Payload layout (spec 2.2.2): year as little-endian uint16 followed by
+    month, day, hour, minute and second bytes.
+    """
+    payload = date_time.year.to_bytes(2, byteorder="little") + bytes(
+        (
+            date_time.month,
+            date_time.day,
+            date_time.hour,
+            date_time.minute,
+            date_time.second,
+        )
+    )
+    await write_gatt_char(client, DATE_TIME_UUID, payload)
+
+
 def get_normalized(data: bytes | bytearray | str) -> str:
     """Convert BLE data to a normalized Unicode string."""
     if isinstance(data, str):
