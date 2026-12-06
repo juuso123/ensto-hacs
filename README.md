@@ -22,7 +22,7 @@ during discovery:
 - **Ensto ECO16BT-E** (advertises as `ECO16-BT`) — shown below
 - **Ensto ELTE6-BT**
 
-![Ensto ECO16BT-E floor heating thermostat](images/eco16bt-e.png)
+![Ensto ECO16BT-E floor heating thermostat](images/eco16bt-e.jpg)
 
 Other Ensto thermostats using the same Bluetooth interface may also work,
 but only the models above are recognized by the discovery flow.
