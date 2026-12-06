@@ -133,7 +133,11 @@ setting:
 
 The sensor follows the thermostat; change the mode on the device and the
 sensor updates on the next poll. Use the `ensto.get_information` service
-to read back the active heating mode and other device details.
+to read back the active heating mode and other device details. The
+response also includes a `settings` section with the day-light saving
+configuration, power control cycle, child lock register, LED brightness,
+energy unit/price, active alarm codes and master/slave state, plus the
+full boost configuration.
 
 ## External temperature and humidity sensors
 
