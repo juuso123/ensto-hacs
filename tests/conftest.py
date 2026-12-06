@@ -32,6 +32,30 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture(autouse=True)
+def mock_btmgmt_socket():
+    """Make the Bluetooth management socket unavailable.
+
+    On CI runners the kernel allows opening the PF_BLUETOOTH management
+    socket, but pytest-socket blocks the Python socket wrapper, which
+    would fail the bluetooth component setup. Raising the same error as
+    an environment without a management socket makes habluetooth fall
+    back gracefully in all environments.
+    """
+    try:
+        from btsocket.btmgmt_socket import BluetoothSocketError
+    except ImportError:
+        yield
+        return
+    with patch(
+        "btsocket.btmgmt_socket.open",
+        side_effect=BluetoothSocketError(
+            "Unable to open PF_BLUETOOTH socket"
+        ),
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def reset_rate_limiter():
     """Reset the module-level service rate limiter between tests."""
     from custom_components.ensto import services
