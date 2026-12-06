@@ -111,18 +111,14 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                         "",
                         None,
                         selector.EntitySelector(
-                            selector.EntitySelectorConfig(
-                                domain="sensor", device_class="temperature"
-                            )
+                            selector.EntitySelectorConfig(domain="sensor")
                         ),
                     ),
                     vol.Optional(CONF_EXTERNAL_HUMIDITY_ENTITY): vol.Any(
                         "",
                         None,
                         selector.EntitySelector(
-                            selector.EntitySelectorConfig(
-                                domain="sensor", device_class="humidity"
-                            )
+                            selector.EntitySelectorConfig(domain="sensor")
                         ),
                     ),
                 }
@@ -241,9 +237,7 @@ class OptionsFlowHandler(OptionsFlow):
                     "",
                     None,
                     selector.EntitySelector(
-                        selector.EntitySelectorConfig(
-                            domain="sensor", device_class="temperature"
-                        )
+                        selector.EntitySelectorConfig(domain="sensor")
                     ),
                 ),
                 vol.Optional(
@@ -260,9 +254,7 @@ class OptionsFlowHandler(OptionsFlow):
                     "",
                     None,
                     selector.EntitySelector(
-                        selector.EntitySelectorConfig(
-                            domain="sensor", device_class="humidity"
-                        )
+                        selector.EntitySelectorConfig(domain="sensor")
                     ),
                 ),
             }
