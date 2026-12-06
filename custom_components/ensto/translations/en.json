@@ -1,75 +1,111 @@
-{   
-    "title": "Ensto",
-    "config": {        
-        "step": {
-            "user": {
-                "title": "Select device",
-                "description": "Which device would you like to add?",
-                "data": {
-                    "address":"Address",
-                    "reset_code": "Reset code",
-                    "external_temperature_entity": "External room temperature sensor",
-                    "external_humidity_entity": "External humidity sensor"
-                }                
-            }
-        },
-        "error": {
-            "cannot_connect": "Cannot connect.",
-            "unknown": "Unkown error."
-        },
-        "abort": {
-            "no_devices_found": "No unconfigured Ensto devices found in pairing mode.",
-             "already_configured": "Device already configured."
+{
+  "title": "Ensto",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select device",
+        "description": "Which device would you like to add?",
+        "data": {
+          "address": "Address",
+          "reset_code": "Reset code",
+          "external_temperature_entity": "External room temperature sensor",
+          "external_humidity_entity": "External humidity sensor"
         }
+      }
     },
-    "options": {
-        "step": {
-            "init": {
-                "title": "Ensto: Configuration options",
-                "data": {
-                    "temperature_offset": "Default boost offset degrees",
-                    "external_temperature_entity": "External room temperature sensor",
-                    "external_humidity_entity": "External humidity sensor"
-                },
-                "description": "Set the options for the thermostat"
-            }
-        }
+    "error": {
+      "not_found": "The device could not be found. Make sure it is powered and nearby.",
+      "invalid_device_id": "The device reported an invalid Bluetooth address."
     },
-    "services": {
-        "set_boost": {
-            "name": "Set boost",
-            "description": "Set boost with temperature offset to thermostat.",
-            "fields": {
-                "boost_enabled": {
-                    "name": "Enabled",
-                    "description": "Set boost state."
-                },
-                "temperature_offset_degrees": {
-                    "name": "Temperature offset degrees",
-                    "description": "Set boost temperature offset degrees."
-                },
-                "setpoint_minutes": {
-                    "name": "Setpoint minutes",
-                    "description": "Set boost time setpoint minutes."
-                }
-            }
-        },
-        "get_information": {
-            "name": "Get information",
-            "description": "Get all thermostat information"
-        }
-    },
-    "exceptions": {
-        "only_device": {
-         "message": "Only devices can be used as targets."
-        }
+    "abort": {
+      "no_devices_found": "No compatible Ensto devices were detected. Make sure the device is in pairing mode and try again.",
+      "already_configured": "Device is already configured."
+    }
   },
-    "system_health": {
-        "info": {
-			"configured_devices": "Configured devices",
-			"available_devices": "Available devices",
-			"unavailable_devices": "Unavailable devices",
-			"devices": "Device status"
-		}
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ensto: Configuration options",
+        "data": {
+          "temperature_offset": "Default boost offset degrees",
+          "external_temperature_entity": "External room temperature sensor",
+          "external_humidity_entity": "External humidity sensor"
+        },
+        "description": "Set the options for the thermostat"
+      }
+    }
+  },
+  "services": {
+    "set_boost": {
+      "name": "Set boost",
+      "description": "Set boost with temperature offset to thermostat.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Ensto thermostat to control."
+        },
+        "boost_enabled": {
+          "name": "Enabled",
+          "description": "Set boost state."
+        },
+        "temperature_offset_degrees": {
+          "name": "Temperature offset degrees",
+          "description": "Set boost temperature offset degrees."
+        },
+        "setpoint_minutes": {
+          "name": "Setpoint minutes",
+          "description": "Set boost time setpoint minutes."
+        }
+      }
+    },
+    "get_information": {
+      "name": "Get information",
+      "description": "Get all thermostat information.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Ensto thermostat to read."
+        }
+      }
+    },
+    "set_vacation": {
+      "name": "Set vacation mode",
+      "description": "Enable or disable vacation mode with temperature offset and date range.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Ensto thermostat to control."
+        },
+        "date_from": {
+          "name": "Start date",
+          "description": "When vacation mode starts."
+        },
+        "date_to": {
+          "name": "End date",
+          "description": "When vacation mode ends."
+        },
+        "offset_temperature": {
+          "name": "Temperature offset",
+          "description": "Temperature offset in °C during vacation (-50.0 to 50.0)."
+        },
+        "enabled": {
+          "name": "Enable",
+          "description": "Turn vacation mode on or off."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "only_device": {
+      "message": "Only devices can be used as targets."
+    }
+  },
+  "system_health": {
+    "info": {
+      "configured_devices": "Configured devices",
+      "available_devices": "Available devices",
+      "unavailable_devices": "Unavailable devices",
+      "devices": "Device status"
+    }
   }
 }
