@@ -1,0 +1,179 @@
+"""Climate platform for Ensto thermostats."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from homeassistant.components.climate import (
+    ClimateEntity,
+    ClimateEntityFeature,
+    HVACAction,
+    HVACMode,
+)
+from homeassistant.components.climate.const import (
+    PRESET_BOOST,
+    PRESET_NONE,
+)
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .coordinator import EnstoBluetoothDeviceCoordinator
+
+BOOST_DURATION_FALLBACK_MINUTES = 30
+PRESET_VACATION = "vacation"
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the Ensto climate entity."""
+    coordinator: EnstoBluetoothDeviceCoordinator = entry.runtime_data
+    async_add_entities([EnstoThermostatClimate(coordinator)])
+
+
+class EnstoThermostatClimate(CoordinatorEntity, ClimateEntity):
+    """Ensto thermostat climate entity.
+
+    Maps the thermostat's own functions to Home Assistant concepts:
+    the relay state drives the HVAC action, and the device's boost and
+    vacation functions are exposed as presets.
+    """
+
+    _attr_has_entity_name = True
+    _attr_name = None
+    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_target_temperature_step = 0.5
+    _attr_hvac_modes = [HVACMode.HEAT]
+    _attr_supported_features = ClimateEntityFeature.PRESET_MODE
+    _attr_preset_modes = [PRESET_NONE, PRESET_BOOST, PRESET_VACATION]
+
+    def __init__(
+        self,
+        coordinator: EnstoBluetoothDeviceCoordinator,
+    ) -> None:
+        """Initialize the climate entity."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.address}_climate"
+        self._attr_device_info = coordinator.device_info
+
+    @property
+    def current_temperature(self) -> float | None:
+        """Return the room temperature measured by the thermostat."""
+        return self.coordinator.data.room_temperature
+
+    @property
+    def hvac_mode(self) -> HVACMode:
+        """Return the HVAC mode."""
+        return HVACMode.HEAT
+
+    @property
+    def hvac_action(self) -> HVACAction:
+        """Return the current HVAC action from the thermostat relay state."""
+        if self.coordinator.data.relay_state:
+            return HVACAction.HEATING
+        return HVACAction.IDLE
+
+    @property
+    def preset_mode(self) -> str:
+        """Return the active preset based on the thermostat's own state."""
+        data = self.coordinator.data
+        if data.boost.enabled:
+            return PRESET_BOOST
+        if data.vacation.enabled:
+            return PRESET_VACATION
+        return PRESET_NONE
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the thermostat's own settings as attributes."""
+        data = self.coordinator.data
+        return {
+            "target_temperature": data.target_temperature,
+            "floor_temperature": data.floor_temperature,
+            "boost_remaining_minutes": data.boost.remaining_minutes,
+            "boost_setpoint_minutes": data.boost.setpoint_minutes,
+            "boost_offset_degrees": data.boost.offset_degrees,
+            "vacation_start": data.vacation.start,
+            "vacation_end": data.vacation.end,
+            "vacation_offset_degrees": data.vacation.offset_degrees,
+            "calendar_enabled": data.calendar.enabled,
+        }
+
+    def _parse_vacation_dates(
+        self,
+        require: bool,
+    ) -> tuple[datetime, datetime, float | None]:
+        """Parse the stored vacation period from the thermostat."""
+        data = self.coordinator.data
+        start = data.vacation.start
+        end = data.vacation.end
+
+        if require and (not start or not end):
+            raise HomeAssistantError(
+                "The thermostat has no stored vacation period. "
+                "Use the ensto.set_vacation service to configure one first."
+            )
+
+        try:
+            return (
+                datetime.fromisoformat(start),
+                datetime.fromisoformat(end),
+                data.vacation.offset_degrees,
+            )
+        except (TypeError, ValueError) as err:
+            if require:
+                raise HomeAssistantError(
+                    "The stored vacation period on the thermostat is invalid. "
+                    "Use the ensto.set_vacation service to reconfigure it."
+                ) from err
+            return (
+                datetime.fromisoformat("2000-01-01T00:00:00"),
+                datetime.fromisoformat("2000-01-01T00:00:00"),
+                data.vacation.offset_degrees,
+            )
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        """Activate the thermostat's own boost or vacation function."""
+        data = self.coordinator.data
+
+        if preset_mode == PRESET_BOOST:
+            offset = data.boost.offset_degrees
+            if offset is None:
+                offset = self.coordinator.temperature_offset
+            minutes = data.boost.setpoint_minutes or (
+                BOOST_DURATION_FALLBACK_MINUTES
+            )
+            await self.coordinator.async_perform_action(
+                "set_boost",
+                float(offset),
+                int(minutes),
+            )
+        elif preset_mode == PRESET_VACATION:
+            start, end, offset = self._parse_vacation_dates(require=True)
+            await self.coordinator.async_perform_action(
+                "set_vacation",
+                start,
+                end,
+                offset or 0.0,
+                True,
+            )
+            await self.coordinator.async_request_refresh()
+        else:
+            await self.coordinator.async_perform_action("set_boost_off")
+            if data.vacation.enabled:
+                start, end, offset = self._parse_vacation_dates(require=False)
+                await self.coordinator.async_perform_action(
+                    "set_vacation",
+                    start,
+                    end,
+                    offset or 0.0,
+                    False,
+                )
+                await self.coordinator.async_request_refresh()

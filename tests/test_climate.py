@@ -1,0 +1,237 @@
+"""Tests for the Ensto climate entity."""
+
+from __future__ import annotations
+
+from datetime import datetime
+import importlib
+from unittest.mock import AsyncMock
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_ADDRESS
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.ensto.const import (
+    CONF_RESET_CODE,
+    DOMAIN,
+)
+
+from .conftest import (
+    ADDRESS,
+    DEVICE_NAME,
+    NORMALIZED_ADDRESS,
+    RESET_CODE,
+    mock_ble_device,
+    patch_api_get_data,
+    patch_bluetooth_device,
+    thermostat_data,
+)
+
+climate = importlib.import_module("custom_components.ensto.climate")
+
+
+async def _setup_entry(hass) -> object:
+    """Set up an Ensto config entry with mocked bluetooth and API."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_RESET_CODE: RESET_CODE,
+        },
+        unique_id=NORMALIZED_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    with patch_bluetooth_device(mock_ble_device()), patch_api_get_data(
+        thermostat_data()
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    return entry
+
+
+def _climate(hass):
+    """Get the Ensto climate entity."""
+    return hass.states.get("climate.kitchen")
+
+
+async def test_climate_entity_created(hass) -> None:
+    """Test the climate entity is created with the device name."""
+    await _setup_entry(hass)
+
+    state = _climate(hass)
+    assert state is not None
+    assert state.state == "heat"
+    assert state.attributes["hvac_modes"] == ["heat"]
+    assert state.attributes["current_temperature"] == 20.5
+
+
+async def test_hvac_action_from_relay_state(hass) -> None:
+    """Test the HVAC action follows the thermostat relay state."""
+    entry = await _setup_entry(hass)
+
+    state = _climate(hass)
+    assert state.attributes["hvac_action"] == "heating"
+
+    coordinator = entry.runtime_data
+    coordinator.data.relay_state = False
+    coordinator.async_update_listeners()
+
+    await hass.async_block_till_done()
+    state = _climate(hass)
+    assert state.attributes["hvac_action"] == "idle"
+
+
+async def test_preset_from_boost(hass) -> None:
+    """Test the preset mode follows the thermostat's boost state."""
+    await _setup_entry(hass)
+
+    state = _climate(hass)
+    assert state.attributes["preset_mode"] == "boost"
+    assert "boost" in state.attributes["preset_modes"]
+
+
+async def test_preset_from_vacation(hass) -> None:
+    """Test the preset mode follows the thermostat's vacation state."""
+    entry = await _setup_entry(hass)
+
+    coordinator = entry.runtime_data
+    coordinator.data.boost.enabled = False
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = _climate(hass)
+    assert state.attributes["preset_mode"] == "vacation"
+
+
+async def test_preset_none_when_no_boost_or_vacation(hass) -> None:
+    """Test the preset mode is none when boost and vacation are off."""
+    entry = await _setup_entry(hass)
+
+    coordinator = entry.runtime_data
+    coordinator.data.boost.enabled = False
+    coordinator.data.vacation.enabled = False
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = _climate(hass)
+    assert state.attributes["preset_mode"] == "none"
+
+
+async def test_attributes_expose_thermostat_settings(hass) -> None:
+    """Test the thermostat's own settings are exposed as attributes."""
+    await _setup_entry(hass)
+
+    attributes = _climate(hass).attributes
+    assert attributes["target_temperature"] == 25.0
+    assert attributes["floor_temperature"] == 30.0
+    assert attributes["boost_remaining_minutes"] == 15
+    assert attributes["boost_setpoint_minutes"] == 30
+    assert attributes["boost_offset_degrees"] == 1.5
+    assert attributes["vacation_start"] == "2026-01-02T08:30:00"
+    assert attributes["vacation_end"] == "2026-01-09T08:30:00"
+    assert attributes["vacation_offset_degrees"] == 1.5
+    assert attributes["calendar_enabled"] is True
+
+
+async def test_set_preset_boost_uses_thermostat_settings(hass) -> None:
+    """Test activating boost writes the thermostat's own boost settings."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+
+    perform_action_mock = AsyncMock()
+    coordinator.async_perform_action = perform_action_mock
+
+    await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
+        "boost"
+    )
+
+    perform_action_mock.assert_called_once_with("set_boost", 1.5, 30)
+
+
+async def test_set_preset_boost_uses_fallbacks(hass) -> None:
+    """Test boost falls back to the configured offset and default duration."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.data.boost.offset_degrees = None
+    coordinator.data.boost.setpoint_minutes = 0
+
+    perform_action_mock = AsyncMock()
+    coordinator.async_perform_action = perform_action_mock
+
+    await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
+        "boost"
+    )
+
+    perform_action_mock.assert_called_once_with(
+        "set_boost",
+        coordinator.temperature_offset,
+        30,
+    )
+
+
+async def test_set_preset_vacation_enables_stored_period(hass) -> None:
+    """Test activating vacation enables the stored vacation period."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+
+    perform_action_mock = AsyncMock()
+    refresh_mock = AsyncMock()
+    coordinator.async_perform_action = perform_action_mock
+    coordinator.async_request_refresh = refresh_mock
+
+    await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
+        "vacation"
+    )
+
+    perform_action_mock.assert_called_once_with(
+        "set_vacation",
+        datetime(2026, 1, 2, 8, 30),
+        datetime(2026, 1, 9, 8, 30),
+        1.5,
+        True,
+    )
+    refresh_mock.assert_awaited_once()
+
+
+async def test_set_preset_none_disables_boost_and_vacation(hass) -> None:
+    """Test clearing the preset disables boost and vacation."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+
+    perform_action_mock = AsyncMock()
+    refresh_mock = AsyncMock()
+    coordinator.async_perform_action = perform_action_mock
+    coordinator.async_request_refresh = refresh_mock
+
+    await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
+        "none"
+    )
+
+    calls = perform_action_mock.call_args_list
+    assert calls[0].args[0] == "set_boost_off"
+    assert calls[1].args[0] == "set_vacation"
+    assert calls[1].args[1] == datetime(2026, 1, 2, 8, 30)
+    assert calls[1].args[2] == datetime(2026, 1, 9, 8, 30)
+    assert calls[1].args[3] == 1.5
+    assert calls[1].args[4] is False
+    assert refresh_mock.await_count == 1
+
+
+async def test_set_preset_vacation_without_stored_period_raises(hass) -> None:
+    """Test activating vacation without a stored period raises an error."""
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    coordinator.data.vacation.start = None
+    coordinator.data.vacation.end = None
+
+    perform_action_mock = AsyncMock()
+    coordinator.async_perform_action = perform_action_mock
+
+    with pytest.raises(Exception) as exc_info:
+        await climate.EnstoThermostatClimate(coordinator).async_set_preset_mode(
+            "vacation"
+        )
+    assert "set_vacation" in str(exc_info.value)
+    perform_action_mock.assert_not_awaited()
