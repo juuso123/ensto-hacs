@@ -94,6 +94,9 @@ def thermostat_data(**overrides: Any) -> EnstoThermostatData:
         "room_temperature": 20.5,
         "floor_temperature": 30.0,
         "target_temperature": 25.0,
+        "active_mode": 1,
+        "target_temperature_min": 5.0,
+        "target_temperature_max": 50.0,
         "relay_state": True,
         "signal_strength": -58,
         "boost": EnstoThermostatBoostData(

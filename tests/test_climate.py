@@ -158,6 +158,7 @@ async def test_attributes_expose_thermostat_settings(hass) -> None:
     attributes = _climate(hass).attributes
     assert attributes["target_temperature"] == 25.0
     assert attributes["floor_temperature"] == 30.0
+    assert attributes["active_mode"] == "manual"
     assert attributes["boost_remaining_minutes"] == 15
     assert attributes["boost_setpoint_minutes"] == 30
     assert attributes["boost_offset_degrees"] == 1.5
@@ -165,6 +166,34 @@ async def test_attributes_expose_thermostat_settings(hass) -> None:
     assert attributes["vacation_end"] == "2026-01-09T08:30:00"
     assert attributes["vacation_offset_degrees"] == 1.5
     assert attributes["calendar_enabled"] is True
+
+
+async def test_target_temperature_limits_from_device(hass) -> None:
+    """Test min/max target temperature come from the thermostat limits."""
+    await _setup_entry(hass)
+
+    state = _climate(hass)
+    assert state.attributes["min_temp"] == 5.0
+    assert state.attributes["max_temp"] == 50.0
+
+
+async def test_target_temperature_limits_fall_back_to_defaults(hass) -> None:
+    """Test min/max target temperature fall back without usable limits."""
+    await _setup_entry(
+        hass,
+        thermostat_data(target_temperature_min=None, target_temperature_max=None),
+    )
+
+    state = _climate(hass)
+    assert state.attributes["min_temp"] == 7.0
+    assert state.attributes["max_temp"] == 35.0
+
+
+async def test_active_mode_attribute_names(hass) -> None:
+    """Test the active mode attribute reports the mode name."""
+    await _setup_entry(hass, thermostat_data(active_mode=3))
+
+    assert _climate(hass).attributes["active_mode"] == "vacation"
 
 
 async def test_set_preset_boost_uses_thermostat_settings(hass) -> None:
