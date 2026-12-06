@@ -12,7 +12,7 @@ installable via the built-in Home Assistant Marketplace.
     the floor sensor in floor mode, the room sensor otherwise
   - Boost and vacation functions exposed as presets
   - Heating/idle action from the thermostat relay state
-  - Target temperature range follows the limits stored on the thermostat
+  - Read-only target temperature with limits from the thermostat
   - Optional external temperature and humidity sensors can replace the
     thermostat's own room reading
 - Select entity to change the thermostat's heating mode (floor, room,
@@ -106,9 +106,10 @@ possible:
 - **Current temperature** follows the thermostat's active heating mode:
   the floor sensor temperature in floor mode, the room sensor temperature
   otherwise. The heating/idle state is read from the thermostat relay.
-- **Target temperature range** follows the minimum and maximum limits
-  stored on the thermostat (read from its temperature limits setting), so
-  the slider in Home Assistant matches what the device actually accepts.
+- **Target temperature is read-only**: the thermostat does not allow the
+  target to be set remotely, so it can only be changed on the thermostat
+  itself. The reported target, together with the minimum and maximum limits
+  stored on the thermostat, is exposed as entity attributes.
 - Extra attributes expose the thermostat's own settings: target, floor
   temperature, active mode (`manual`, `calendar` or `vacation`), boost
   remaining time/setpoint/offset, vacation period, and calendar state.

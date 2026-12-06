@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -166,6 +167,41 @@ async def test_attributes_expose_thermostat_settings(hass) -> None:
     assert attributes["vacation_end"] == "2026-01-09T08:30:00"
     assert attributes["vacation_offset_degrees"] == 1.5
     assert attributes["calendar_enabled"] is True
+
+
+async def test_target_temperature_exposed_read_only(hass) -> None:
+    """Test the target temperature is exposed without set support."""
+    await _setup_entry(hass)
+
+    state = _climate(hass)
+    assert state.attributes["target_temperature"] == 25.0
+    supported_features = int(state.attributes["supported_features"])
+    target_temperature_flag = climate.ClimateEntityFeature.TARGET_TEMPERATURE
+    assert not supported_features & target_temperature_flag
+
+
+async def test_set_temperature_is_rejected(hass) -> None:
+    """Test setting the target temperature raises a clear error."""
+    await _setup_entry(hass)
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "climate",
+            "set_temperature",
+            {
+                "entity_id": "climate.kitchen",
+                "temperature": 22.0,
+            },
+            blocking=True,
+        )
+
+    entity = next(
+        e
+        for e in hass.data["entity_components"]["climate"].entities
+        if e.entity_id == "climate.kitchen"
+    )
+    with pytest.raises(HomeAssistantError, match="target temperature"):
+        await entity.async_set_temperature(temperature=22.0)
 
 
 async def test_target_temperature_limits_from_device(hass) -> None:
