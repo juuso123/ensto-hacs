@@ -138,6 +138,143 @@ class TestSetHeatingMode:
             )
 
 
+class TestConfigWrites:
+    """Test the device-stored setting writes."""
+
+    RESET_CODE = bytes([1, 2, 3, 4])
+
+    @staticmethod
+    def _written_payload(client: MagicMock) -> tuple[str, bytes]:
+        calls = client.write_gatt_char.call_args_list
+        assert len(calls) == 2
+        uuid, payload = calls[1].args
+        return uuid, bytes(payload)
+
+    async def test_set_floor_limits_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_floor_limits(
+            client, self.RESET_CODE, 10, 45
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.TEMPERATURE_LIMITS_UUID
+        assert payload == struct.pack("<HH", 1000, 4500)
+
+    async def test_set_floor_limits_gap_too_small(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="at least 8"):
+            await ensto_helper.set_floor_limits(
+                client, self.RESET_CODE, 20, 25
+            )
+
+    async def test_set_floor_limits_out_of_range(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_floor_limits(
+                client, self.RESET_CODE, 4, 45
+            )
+
+    async def test_set_calibration_offset_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_calibration_offset(
+            client, self.RESET_CODE, -1.5
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.CALIBRATION_UUID
+        assert payload == struct.pack("<h", -15)
+
+    async def test_set_calibration_offset_out_of_range(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_calibration_offset(
+                client, self.RESET_CODE, 6
+            )
+
+    async def test_set_power_control_cycle_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_power_control_cycle(
+            client, self.RESET_CODE, 120
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.POWER_CONTROL_CYCLE_UUID
+        assert payload == b"\x78"
+
+    async def test_set_power_control_cycle_out_of_range(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_power_control_cycle(
+                client, self.RESET_CODE, 20
+            )
+
+    async def test_set_child_lock_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_child_lock(
+            client, self.RESET_CODE, True
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.CHILD_LOCK_UUID
+        assert payload == b"\x01\x00\x00"
+
+    async def test_set_adaptive_control_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_adaptive_control(
+            client, self.RESET_CODE, False
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.ADAPTIVE_CONTROL_UUID
+        assert payload == b"\x00"
+
+    async def test_set_force_percentage_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_force_percentage(
+            client, self.RESET_CODE, 65
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.FORCE_CONTROL_UUID
+        assert payload == b"\x41"
+
+    async def test_set_force_percentage_out_of_range(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_force_percentage(
+                client, self.RESET_CODE, 101
+            )
+
+    async def test_set_energy_unit_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_energy_unit(
+            client, self.RESET_CODE, 1, 1.2
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.ENERGY_UNIT_UUID
+        assert payload == struct.pack("<BBH", 1, 0, 120)
+
+
 class TestGetRealTimeDict:
     """Test get_real_time_dict."""
 

@@ -337,6 +337,36 @@ class EnstoApi:
                     "sensor info",
                     None,
                 ),
+                # Power control cycle (config entity)
+                "power_control_cycle": self._optional_read(
+                    ensto_helper.get_power_control_cycle(client),
+                    "power control cycle",
+                    None,
+                ),
+                # Child lock register (config entity)
+                "child_lock": self._optional_read(
+                    ensto_helper.get_child_lock_dict(client),
+                    "child lock",
+                    None,
+                ),
+                # Room temperature calibration (config entity)
+                "calibration": self._optional_read(
+                    ensto_helper.get_calibration_dict(client),
+                    "calibration",
+                    None,
+                ),
+                # Adaptive temperature control (config entity)
+                "adaptive": self._optional_read(
+                    client.read_gatt_char(ensto_helper.ADAPTIVE_CONTROL_UUID),
+                    "adaptive control",
+                    b"",
+                ),
+                # Application-stored energy unit and price (config entity)
+                "energy_unit": self._optional_read(
+                    ensto_helper.get_energy_unit_dict(client),
+                    "energy unit",
+                    None,
+                ),
             }
 
             results = await asyncio.gather(
@@ -449,6 +479,13 @@ class EnstoApi:
         sensor_info = _safe_get(independent_results, "sensor_info", None)
         if not isinstance(sensor_info, dict):
             sensor_info = None
+        power_control_cycle = _safe_get(
+            independent_results, "power_control_cycle", None
+        )
+        child_lock = _safe_get(independent_results, "child_lock", None)
+        calibration = _safe_get(independent_results, "calibration", None)
+        adaptive_raw = _safe_get(independent_results, "adaptive", b"")
+        energy_unit = _safe_get(independent_results, "energy_unit", None)
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -529,6 +566,25 @@ class EnstoApi:
             ),
             target_temperature_min=temperature_limits.get("low"),
             target_temperature_max=temperature_limits.get("high"),
+            power_control_cycle=(
+                int(power_control_cycle)
+                if power_control_cycle is not None
+                else None
+            ),
+            child_lock=(
+                child_lock.get("enabled") if child_lock else None
+            ),
+            room_calibration=(
+                calibration.get("roomCalibration") if calibration else None
+            ),
+            adaptive_control=(
+                bool(adaptive_raw[0])
+                if adaptive_raw
+                else None
+            ),
+            energy_price=(
+                energy_unit.get("price") if energy_unit else None
+            ),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
             boost=boost_data,
@@ -688,3 +744,79 @@ class EnstoApi:
                 enabled,
             )
         )
+
+    async def set_floor_limits(self, low: float, high: float) -> None:
+        """Write the floor temperature limits (combination mode)."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_limits(
+                client,
+                self._reset_code,
+                low,
+                high,
+            )
+        )
+
+    async def set_calibration_offset(self, offset: float) -> None:
+        """Write the room temperature calibration offset."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_calibration_offset(
+                client,
+                self._reset_code,
+                offset,
+            )
+        )
+
+    async def set_power_control_cycle(self, minutes: int) -> None:
+        """Write the power control cycle."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_power_control_cycle(
+                client,
+                self._reset_code,
+                minutes,
+            )
+        )
+
+    async def set_child_lock(self, enabled: bool) -> None:
+        """Write the child lock register."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_child_lock(
+                client,
+                self._reset_code,
+                enabled,
+            )
+        )
+
+    async def set_adaptive_control(self, enabled: bool) -> None:
+        """Enable or disable adaptive temperature control."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_adaptive_control(
+                client,
+                self._reset_code,
+                enabled,
+            )
+        )
+
+    async def set_force_percentage(self, percentage: int) -> None:
+        """Write the force control potentiometer setpoint."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_force_percentage(
+                client,
+                self._reset_code,
+                percentage,
+            )
+        )
+
+    async def set_energy_price(self, price: float) -> None:
+        """Write the energy price, preserving the stored currency."""
+
+        async def _operation(client: BleakClient) -> bool:
+            unit = await ensto_helper.get_energy_unit_dict(client)
+            currency = int(unit.get("currency", 0)) if unit else 0
+            return await ensto_helper.set_energy_unit(
+                client,
+                self._reset_code,
+                currency,
+                price,
+            )
+
+        await self._with_connection(_operation)

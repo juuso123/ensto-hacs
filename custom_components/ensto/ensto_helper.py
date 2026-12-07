@@ -41,6 +41,7 @@ LED_BRIGHTNESS_UUID = "0bee30ff-ed95-4747-bf1b-01a60f5ff4fc"
 ENERGY_UNIT_UUID = "ccf1fe7b-d928-45b1-abba-7a915f2f0c64"
 ALARM_CODE_UUID = "644b0534-cdc5-4538-8ba5-1408df8849d4"
 MASTER_CONTROL_UUID = "cbcc825b-5841-4852-a4f7-e33f539d4f72"
+FORCE_CONTROL_UUID = "7bd74f74-ffae-452e-bb61-b59b2faf96c9"
 
 # Characteristics used for writes
 FACTORY_RESET_ID_UUID = "f366dddb-ebe2-43ee-83c0-472ded74c8fa"
@@ -1481,6 +1482,210 @@ async def set_heating_mode(
         "Set heating mode to %s on %s",
         heating_mode,
         client.address,
+    )
+
+    return True
+
+
+async def set_floor_limits(
+    client: BleakClient,
+    reset_code: bytes,
+    low: float,
+    high: float,
+) -> bool:
+    """Write the floor temperature limits (combination mode).
+
+    Values are stored as hundredths of a degree. The thermostat ignores
+    invalid parameters, so the spec constraints are enforced here: both
+    limits must stay within 5-50 °C and the high limit must be at least
+    8 degrees above the low limit.
+    """
+    if not 5 <= low <= 50 or not 5 <= high <= 50:
+        raise ValueError(
+            f"Floor limits out of range (5-50 °C): low={low}, high={high}"
+        )
+
+    if high - low < 8:
+        raise ValueError(
+            f"High floor limit must be at least 8 °C above the low limit: "
+            f"low={low}, high={high}"
+        )
+
+    payload = struct.pack(
+        "<HH",
+        round(low * 100),
+        round(high * 100),
+    )
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, TEMPERATURE_LIMITS_UUID, payload)
+
+    _LOGGER.info(
+        "Set floor limits on %s: low=%s °C, high=%s °C",
+        client.address,
+        low,
+        high,
+    )
+
+    return True
+
+
+async def set_calibration_offset(
+    client: BleakClient,
+    reset_code: bytes,
+    offset: float,
+) -> bool:
+    """Write the room temperature calibration offset (-5 to +5 °C)."""
+    if not -5 <= offset <= 5:
+        raise ValueError(f"Calibration offset out of range (-5 to +5 °C): {offset}")
+
+    payload = struct.pack("<h", round(offset * 10))
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, CALIBRATION_UUID, payload)
+
+    _LOGGER.info(
+        "Set room calibration offset to %s °C on %s",
+        offset,
+        client.address,
+    )
+
+    return True
+
+
+async def set_power_control_cycle(
+    client: BleakClient,
+    reset_code: bytes,
+    minutes: int,
+) -> bool:
+    """Write the power control cycle (30-180 minutes)."""
+    if not 30 <= minutes <= 180:
+        raise ValueError(f"Power control cycle out of range (30-180 min): {minutes}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        POWER_CONTROL_CYCLE_UUID,
+        bytes([int(minutes)]),
+    )
+
+    _LOGGER.info(
+        "Set power control cycle to %s minutes on %s",
+        minutes,
+        client.address,
+    )
+
+    return True
+
+
+async def set_child_lock(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+    lock_value: int = 0,
+) -> bool:
+    """Write the child lock register (application memory register)."""
+    if not 0 <= lock_value <= 9999:
+        raise ValueError(f"Invalid child lock value: {lock_value}")
+
+    payload = bytes([1 if enabled else 0]) + struct.pack("<H", lock_value)
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, CHILD_LOCK_UUID, payload)
+
+    _LOGGER.info(
+        "Set child lock to %s on %s",
+        enabled,
+        client.address,
+    )
+
+    return True
+
+
+async def set_adaptive_control(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+) -> bool:
+    """Enable or disable adaptive temperature control."""
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        ADAPTIVE_CONTROL_UUID,
+        bytes([1 if enabled else 0]),
+    )
+
+    _LOGGER.info(
+        "Set adaptive control to %s on %s",
+        enabled,
+        client.address,
+    )
+
+    return True
+
+
+async def set_force_percentage(
+    client: BleakClient,
+    reset_code: bytes,
+    percentage: int,
+) -> bool:
+    """Write the force control potentiometer setpoint (0-100 %).
+
+    The spec: writing this characteristic brings the device into force
+    control mode where no other modes are used.
+    """
+    if not 0 <= percentage <= 100:
+        raise ValueError(f"Force percentage out of range (0-100): {percentage}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        FORCE_CONTROL_UUID,
+        bytes([int(percentage)]),
+    )
+
+    _LOGGER.info(
+        "Set force control percentage to %s %% on %s",
+        percentage,
+        client.address,
+    )
+
+    return True
+
+
+async def set_energy_unit(
+    client: BleakClient,
+    reset_code: bytes,
+    currency: int,
+    price: float,
+) -> bool:
+    """Write the application-stored energy unit and price.
+
+    The price is stored in hundredths (1.2 -> 120). The currency is the
+    numeric code already stored on the device and is preserved when only
+    changing the price.
+    """
+    if not 0 <= currency <= 255:
+        raise ValueError(f"Invalid energy currency code: {currency}")
+
+    if not 0 <= price * 100 <= 0xFFFF:
+        raise ValueError(f"Energy price out of range: {price}")
+
+    payload = struct.pack(
+        "<BBH",
+        int(currency),
+        0,
+        round(price * 100),
+    )
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, ENERGY_UNIT_UUID, payload)
+
+    _LOGGER.info(
+        "Set energy unit on %s: currency=%s, price=%s",
+        client.address,
+        currency,
+        price,
     )
 
     return True

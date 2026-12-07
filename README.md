@@ -25,6 +25,9 @@ installable via the built-in Home Assistant Marketplace.
 - Optional overrides for the device's heating power, floor area and floor
   sensor type in the integration options — the heating power override is
   used when calculating energy usage
+- Config entities that write settings to the thermostat: floor temperature
+  limits, room sensor calibration, power control cycle, child lock,
+  adaptive control, force output percentage and energy price
 - Binary sensors: relay state, boost, calendar, vacation, alarm
   (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
@@ -181,6 +184,34 @@ thermostat and choose **Configure**:
   value.
 
 Empty fields always mean "use the value read from the thermostat".
+
+## Config entities
+
+Device-stored settings are exposed as **configuration entities** that
+write directly to the thermostat (all values are also read back from the
+device on every poll):
+
+- **Floor limit minimum / maximum** (°C) — the target temperature limits
+  used in combination mode. Both limits are written together; the spec
+  requires the maximum to be at least 8 °C above the minimum and both to
+  stay within 5–50 °C.
+- **Room sensor calibration** (°C, −5…+5) — the calibration offset for the
+  room temperature sensor.
+- **Power control cycle** (min, 30–180) — the power control cycle time.
+- **Child lock** (switch) — the application child lock register (not a
+  security feature per the spec).
+- **Adaptive control** (switch) — adaptive temperature control on/off.
+- **Force output percentage** (%) — the force control potentiometer
+  setpoint. Per the spec this is the only external control path for the
+  output percentage; writing it brings the thermostat into force mode.
+  The number is only available when the device reports a target
+  percentage (power or force mode).
+- **Energy price** — the energy unit price stored on the thermostat (used
+  by the manufacturer app; the currency code already stored on the device
+  is preserved).
+
+These entities are hidden by default under the device's **Configuration**
+section.
 
 ## Development
 

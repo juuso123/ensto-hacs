@@ -54,6 +54,11 @@ class EnstoThermostatData:
     floor_sensor_offset: float | None = None
     target_temperature_min: float | None = None
     target_temperature_max: float | None = None
+    power_control_cycle: int | None = None
+    child_lock: bool | None = None
+    room_calibration: float | None = None
+    adaptive_control: bool | None = None
+    energy_price: float | None = None
 
     # Energy period start times (from Ensto device timestamps)
     energy_current_hour_start: datetime | None = None
@@ -97,6 +102,11 @@ class EnstoThermostatData:
             "floor_sensor_offset": self.floor_sensor_offset,
             "target_temperature_min": self.target_temperature_min,
             "target_temperature_max": self.target_temperature_max,
+            "power_control_cycle": self.power_control_cycle,
+            "child_lock": self.child_lock,
+            "room_calibration": self.room_calibration,
+            "adaptive_control": self.adaptive_control,
+            "energy_price": self.energy_price,
             "relay_state": self.relay_state,
             "signal_strength": self.signal_strength,
             "boost": asdict(self.boost),

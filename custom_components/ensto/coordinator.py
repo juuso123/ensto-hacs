@@ -46,6 +46,30 @@ ALLOWED_ACTIONS = frozenset(
         "get_all_information",
         "set_vacation",
         "set_heating_mode",
+        "set_floor_limits",
+        "set_calibration_offset",
+        "set_power_control_cycle",
+        "set_child_lock",
+        "set_adaptive_control",
+        "set_force_percentage",
+        "set_energy_price",
+    }
+)
+
+# Actions that change device state and need a refresh afterwards.
+REFRESHING_ACTIONS = frozenset(
+    {
+        "set_boost",
+        "set_boost_off",
+        "set_heating_mode",
+        "set_vacation",
+        "set_floor_limits",
+        "set_calibration_offset",
+        "set_power_control_cycle",
+        "set_child_lock",
+        "set_adaptive_control",
+        "set_force_percentage",
+        "set_energy_price",
     }
 )
 
@@ -244,12 +268,7 @@ class EnstoBluetoothDeviceCoordinator(
 
         result = await method(*args, **kwargs)
 
-        if action_name in {
-            "set_boost",
-            "set_boost_off",
-            "set_heating_mode",
-            "set_vacation",
-        }:
+        if action_name in REFRESHING_ACTIONS:
             await self.async_request_refresh()
 
         return result
