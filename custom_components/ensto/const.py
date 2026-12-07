@@ -12,9 +12,6 @@ CONF_TEMPERATURE_OFFSET: Final = "temperature_offset"
 # Options
 CONF_EXTERNAL_TEMP_ENTITY: Final = "external_temperature_entity"
 CONF_EXTERNAL_HUMIDITY_ENTITY: Final = "external_humidity_entity"
-CONF_HEATING_POWER: Final = "heating_power"
-CONF_FLOOR_AREA: Final = "floor_area"
-CONF_SENSOR_TYPE: Final = "sensor_type"
 
 # Heating modes (thermostat heating mode setting)
 HEATING_MODES: Final = {
@@ -78,3 +75,13 @@ FLOOR_SENSOR_TYPES: Final = {
     7: "47kOhm",
 }
 FLOOR_SENSOR_TYPE_NAMES: Final = list(FLOOR_SENSOR_TYPES.values())
+
+# Spec 2.2.15: example currency codes used by the mobile application.
+ENERGY_CURRENCY_CODES: Final = {
+    "EUR": 1,
+    "SEK": 2,
+    "NOK": 3,
+    "RUB": 4,
+    "USD": 5,
+}
+ENERGY_CURRENCY_NAMES: Final = list(ENERGY_CURRENCY_CODES)

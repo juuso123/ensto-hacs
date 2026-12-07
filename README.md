@@ -22,9 +22,11 @@ installable via the built-in Home Assistant Marketplace.
   when the heating mode is power or force), active mode, boost remaining
   time (while boost is active), heating power, signal strength, energy
   today
-- Optional overrides for the device's heating power, floor area and floor
-  sensor type in the integration options — the heating power override is
-  used when calculating energy usage
+- Config entities that write settings to the thermostat: floor temperature
+  limits, room sensor calibration, power control cycle, child lock,
+  adaptive control, force output percentage, energy price and currency,
+  heating power, floor area, floor sensor type, LED brightness and
+  day-light saving
 - Binary sensors: relay state, boost, calendar, vacation, alarm
   (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
@@ -164,23 +166,45 @@ in °F are converted to °C. Note that the external sensor changes only what
 Home Assistant displays; the thermostat itself always controls by its own
 sensors.
 
-## Device settings options
+## Config entities
 
-The integration normally reads the device's own settings for heating
-power, floor area and floor sensor type. To override them (for example
-when the thermostat is not paired with the manufacturer app), select the
-thermostat and choose **Configure**:
+Device-stored settings are exposed as **configuration entities** that
+write directly to the thermostat (all values are also read back from the
+device on every poll):
 
-- **Heating power (W)** — the rated heating power used when converting
-  the thermostat's duty-cycle data into energy values. Leave empty to use
-  the value stored on the thermostat.
-- **Floor area (m²)** — the heated floor area shown in the floor area
-  sensor. Leave empty to use the device value.
-- **Floor sensor type** — the floor sensor model (for example `47kOhm`),
-  shown in the floor sensor type sensor. Leave empty to use the device
-  value.
+- **Floor limit minimum / maximum** (°C) — the target temperature limits
+  used in combination mode. Both limits are written together; the spec
+  requires the maximum to be at least 8 °C above the minimum and both to
+  stay within 5–50 °C.
+- **Room sensor calibration** (°C, −5…+5) — the calibration offset for the
+  room temperature sensor.
+- **Power control cycle** (min, 30–180) — the power control cycle time.
+- **Child lock** (switch) — the application child lock register (not a
+  security feature per the spec).
+- **Adaptive control** (switch) — adaptive temperature control on/off.
+- **Force output percentage** (%) — the force control potentiometer
+  setpoint. Per the spec this is the only external control path for the
+  output percentage; writing it brings the thermostat into force mode.
+  The number is only available when the device reports a target
+  percentage (power or force mode).
+- **Energy price** — the energy unit price stored on the thermostat (used
+  by the manufacturer app; the currency code already stored on the device
+  is preserved).
+- **Energy currency** — the currency code stored on the thermostat
+  (EUR/SEK/NOK/RUB/USD); the stored price is preserved.
+- **Heating power** (W, 0–9999) and **Floor area** (m²) — the application
+  memory slots written to the device; the device-stored heating power is
+  what the integration uses when calculating energy usage.
+- **Floor sensor type** — the floor sensor model (6,8kOhm…47kOhm). Only
+  the type byte is replaced; the sensor parameters stored on the device
+  are written back unchanged.
+- **LED red / green / blue** (0–100) — the LED brightness channels;
+  writing one channel preserves the others.
+- **Day-light saving** (switch) — enables or disables the automatic
+  summer/winter time change, keeping the stored timezone offsets.
 
-Empty fields always mean "use the value read from the thermostat".
+These entities are hidden by default under the device's **Configuration**
+section.
 
 ## Development
 

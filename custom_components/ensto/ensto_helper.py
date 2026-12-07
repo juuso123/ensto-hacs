@@ -16,6 +16,8 @@ from bleak import BleakClient, BleakError
 from dateutil import tz
 from dateutil.relativedelta import relativedelta
 
+from .const import FLOOR_SENSOR_TYPES
+
 _LOGGER = logging.getLogger(__name__)
 
 # GATT characteristic UUIDs
@@ -41,6 +43,7 @@ LED_BRIGHTNESS_UUID = "0bee30ff-ed95-4747-bf1b-01a60f5ff4fc"
 ENERGY_UNIT_UUID = "ccf1fe7b-d928-45b1-abba-7a915f2f0c64"
 ALARM_CODE_UUID = "644b0534-cdc5-4538-8ba5-1408df8849d4"
 MASTER_CONTROL_UUID = "cbcc825b-5841-4852-a4f7-e33f539d4f72"
+FORCE_CONTROL_UUID = "7bd74f74-ffae-452e-bb61-b59b2faf96c9"
 
 # Characteristics used for writes
 FACTORY_RESET_ID_UUID = "f366dddb-ebe2-43ee-83c0-472ded74c8fa"
@@ -572,20 +575,10 @@ async def get_real_time_dict(client: BleakClient) -> dict[str, Any]:
     return result
 
 
-async def get_monitoring_dict(
-    client: BleakClient,
-    heating_power: int | None = None,
-) -> dict[str, Any]:
-    """Read historical heating consumption data.
-
-    When heating_power is given it overrides the device-stored rated power
-    used to convert duty ratios into kWh.
-    """
-    if heating_power is not None:
-        power = int(heating_power)
-    else:
-        heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-        power = parse_heating_power(heating_bytes)
+async def get_monitoring_dict(client: BleakClient) -> dict[str, Any]:
+    """Read historical heating consumption data."""
+    heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
+    power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, POWER_UUID)
 
@@ -680,20 +673,10 @@ async def get_monitoring_dict(
     return monitoring_dict
 
 
-async def get_realtime_power_dict(
-    client: BleakClient,
-    heating_power: int | None = None,
-) -> list[dict[str, Any]]:
-    """Read real-time hourly heating consumption.
-
-    When heating_power is given it overrides the device-stored rated power
-    used to convert duty ratios into kWh.
-    """
-    if heating_power is not None:
-        power = int(heating_power)
-    else:
-        heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
-        power = parse_heating_power(heating_bytes)
+async def get_realtime_power_dict(client: BleakClient) -> list[dict[str, Any]]:
+    """Read real-time hourly heating consumption."""
+    heating_bytes = await client.read_gatt_char(HEATING_POWER_UUID)
+    power = parse_heating_power(heating_bytes)
 
     byte_sequence = await read_gatt(client, REAL_TIME_POWER_UUID)
 
@@ -1480,6 +1463,375 @@ async def set_heating_mode(
     _LOGGER.info(
         "Set heating mode to %s on %s",
         heating_mode,
+        client.address,
+    )
+
+    return True
+
+
+async def set_floor_limits(
+    client: BleakClient,
+    reset_code: bytes,
+    low: float,
+    high: float,
+) -> bool:
+    """Write the floor temperature limits (combination mode).
+
+    Values are stored as hundredths of a degree. The thermostat ignores
+    invalid parameters, so the spec constraints are enforced here: both
+    limits must stay within 5-50 °C and the high limit must be at least
+    8 degrees above the low limit.
+    """
+    if not 5 <= low <= 50 or not 5 <= high <= 50:
+        raise ValueError(
+            f"Floor limits out of range (5-50 °C): low={low}, high={high}"
+        )
+
+    if high - low < 8:
+        raise ValueError(
+            f"High floor limit must be at least 8 °C above the low limit: "
+            f"low={low}, high={high}"
+        )
+
+    payload = struct.pack(
+        "<HH",
+        round(low * 100),
+        round(high * 100),
+    )
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, TEMPERATURE_LIMITS_UUID, payload)
+
+    _LOGGER.info(
+        "Set floor limits on %s: low=%s °C, high=%s °C",
+        client.address,
+        low,
+        high,
+    )
+
+    return True
+
+
+async def set_calibration_offset(
+    client: BleakClient,
+    reset_code: bytes,
+    offset: float,
+) -> bool:
+    """Write the room temperature calibration offset (-5 to +5 °C)."""
+    if not -5 <= offset <= 5:
+        raise ValueError(f"Calibration offset out of range (-5 to +5 °C): {offset}")
+
+    payload = struct.pack("<h", round(offset * 10))
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, CALIBRATION_UUID, payload)
+
+    _LOGGER.info(
+        "Set room calibration offset to %s °C on %s",
+        offset,
+        client.address,
+    )
+
+    return True
+
+
+async def set_power_control_cycle(
+    client: BleakClient,
+    reset_code: bytes,
+    minutes: int,
+) -> bool:
+    """Write the power control cycle (30-180 minutes)."""
+    if not 30 <= minutes <= 180:
+        raise ValueError(f"Power control cycle out of range (30-180 min): {minutes}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        POWER_CONTROL_CYCLE_UUID,
+        bytes([int(minutes)]),
+    )
+
+    _LOGGER.info(
+        "Set power control cycle to %s minutes on %s",
+        minutes,
+        client.address,
+    )
+
+    return True
+
+
+async def set_child_lock(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+    lock_value: int = 0,
+) -> bool:
+    """Write the child lock register (application memory register)."""
+    if not 0 <= lock_value <= 9999:
+        raise ValueError(f"Invalid child lock value: {lock_value}")
+
+    payload = bytes([1 if enabled else 0]) + struct.pack("<H", lock_value)
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, CHILD_LOCK_UUID, payload)
+
+    _LOGGER.info(
+        "Set child lock to %s on %s",
+        enabled,
+        client.address,
+    )
+
+    return True
+
+
+async def set_adaptive_control(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+) -> bool:
+    """Enable or disable adaptive temperature control."""
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        ADAPTIVE_CONTROL_UUID,
+        bytes([1 if enabled else 0]),
+    )
+
+    _LOGGER.info(
+        "Set adaptive control to %s on %s",
+        enabled,
+        client.address,
+    )
+
+    return True
+
+
+async def set_force_percentage(
+    client: BleakClient,
+    reset_code: bytes,
+    percentage: int,
+) -> bool:
+    """Write the force control potentiometer setpoint (0-100 %).
+
+    The spec: writing this characteristic brings the device into force
+    control mode where no other modes are used.
+    """
+    if not 0 <= percentage <= 100:
+        raise ValueError(f"Force percentage out of range (0-100): {percentage}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        FORCE_CONTROL_UUID,
+        bytes([int(percentage)]),
+    )
+
+    _LOGGER.info(
+        "Set force control percentage to %s %% on %s",
+        percentage,
+        client.address,
+    )
+
+    return True
+
+
+async def set_energy_unit(
+    client: BleakClient,
+    reset_code: bytes,
+    currency: int,
+    price: float,
+) -> bool:
+    """Write the application-stored energy unit and price.
+
+    The price is stored in hundredths (1.2 -> 120). The currency is the
+    numeric code already stored on the device and is preserved when only
+    changing the price.
+    """
+    if not 0 <= currency <= 255:
+        raise ValueError(f"Invalid energy currency code: {currency}")
+
+    if not 0 <= price * 100 <= 0xFFFF:
+        raise ValueError(f"Energy price out of range: {price}")
+
+    payload = struct.pack(
+        "<BBH",
+        int(currency),
+        0,
+        round(price * 100),
+    )
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, ENERGY_UNIT_UUID, payload)
+
+    _LOGGER.info(
+        "Set energy unit on %s: currency=%s, price=%s",
+        client.address,
+        currency,
+        price,
+    )
+
+    return True
+
+
+async def set_heating_power(
+    client: BleakClient,
+    reset_code: bytes,
+    watts: int,
+) -> bool:
+    """Write the application-stored heating power (0-9999 W)."""
+    if not 0 <= watts <= 9999:
+        raise ValueError(f"Heating power out of range (0-9999 W): {watts}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        HEATING_POWER_UUID,
+        struct.pack("<H", int(watts)),
+    )
+
+    _LOGGER.info(
+        "Set heating power to %s W on %s",
+        watts,
+        client.address,
+    )
+
+    return True
+
+
+async def set_floor_area_value(
+    client: BleakClient,
+    reset_code: bytes,
+    area: int,
+) -> bool:
+    """Write the application-stored floor area to heat."""
+    if not 0 <= area <= 0xFFFF:
+        raise ValueError(f"Floor area out of range: {area}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        FLOOR_AREA_UUID,
+        struct.pack("<H", int(area)),
+    )
+
+    _LOGGER.info(
+        "Set floor area to %s m2 on %s",
+        area,
+        client.address,
+    )
+
+    return True
+
+
+async def set_floor_sensor_type(
+    client: BleakClient,
+    reset_code: bytes,
+    sensor_type: int,
+) -> bool:
+    """Write the floor sensor type, keeping the stored sensor parameters.
+
+    The sensor configuration is a 13-byte record; only BYTE[0] (the sensor
+    type) is replaced and the application-stored parameters are written
+    back unchanged.
+    """
+    if sensor_type not in FLOOR_SENSOR_TYPES:
+        raise ValueError(f"Invalid floor sensor type: {sensor_type}")
+
+    current = await client.read_gatt_char(SENSOR_TYPE_UUID)
+    validate_gatt_length(current, 13, SENSOR_TYPE_UUID)
+
+    payload = bytes([sensor_type]) + bytes(current[1:13])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, SENSOR_TYPE_UUID, payload)
+
+    _LOGGER.info(
+        "Set floor sensor type to %s on %s",
+        FLOOR_SENSOR_TYPES[sensor_type],
+        client.address,
+    )
+
+    return True
+
+
+LED_CHANNELS = ("red", "green", "blue")
+
+
+async def set_led_channel(
+    client: BleakClient,
+    reset_code: bytes,
+    channel: str,
+    value: int,
+) -> bool:
+    """Write one LED brightness channel (0-100), preserving the others."""
+    if channel not in LED_CHANNELS:
+        raise ValueError(f"Invalid LED channel: {channel}")
+
+    if not 0 <= value <= 100:
+        raise ValueError(f"LED brightness out of range (0-100): {value}")
+
+    current = await client.read_gatt_char(LED_BRIGHTNESS_UUID)
+    validate_gatt_length(current, 3, LED_BRIGHTNESS_UUID)
+
+    payload = bytearray(current[:3])
+    payload[LED_CHANNELS.index(channel)] = int(value)
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, LED_BRIGHTNESS_UUID, bytes(payload))
+
+    _LOGGER.info(
+        "Set LED %s brightness to %s on %s",
+        channel,
+        value,
+        client.address,
+    )
+
+    return True
+
+
+async def set_energy_currency(
+    client: BleakClient,
+    reset_code: bytes,
+    currency: int,
+) -> bool:
+    """Write the energy currency code, preserving the stored price."""
+    if not 0 <= currency <= 255:
+        raise ValueError(f"Invalid energy currency code: {currency}")
+
+    current = await client.read_gatt_char(ENERGY_UNIT_UUID)
+    validate_gatt_length(current, 4, ENERGY_UNIT_UUID)
+
+    payload = bytes([int(currency)]) + bytes(current[1:4])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, ENERGY_UNIT_UUID, payload)
+
+    _LOGGER.info(
+        "Set energy currency to %s on %s",
+        currency,
+        client.address,
+    )
+
+    return True
+
+
+async def set_daylight_saving_enabled(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+) -> bool:
+    """Enable or disable the day-light saving logic, keeping the offsets."""
+    current = await client.read_gatt_char(DAYLIGHT_SAVING_UUID)
+    validate_gatt_length(current, 8, DAYLIGHT_SAVING_UUID)
+
+    payload = bytes([1 if enabled else 0]) + bytes(current[1:8])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, DAYLIGHT_SAVING_UUID, payload)
+
+    _LOGGER.info(
+        "Set day-light saving to %s on %s",
+        enabled,
         client.address,
     )
 

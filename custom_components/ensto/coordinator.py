@@ -21,10 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_CONNECTED,
     CONF_CONNECTION_FAIL_COUNT,
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
     CONF_LAST_SUCCESS,
-    CONF_SENSOR_TYPE,
     CONF_TEMPERATURE_OFFSET,
     DOMAIN,
 )
@@ -46,6 +43,42 @@ ALLOWED_ACTIONS = frozenset(
         "get_all_information",
         "set_vacation",
         "set_heating_mode",
+        "set_floor_limits",
+        "set_calibration_offset",
+        "set_power_control_cycle",
+        "set_child_lock",
+        "set_adaptive_control",
+        "set_force_percentage",
+        "set_energy_price",
+        "set_heating_power",
+        "set_floor_area",
+        "set_floor_sensor_type",
+        "set_led_brightness",
+        "set_energy_currency",
+        "set_daylight_saving",
+    }
+)
+
+# Actions that change device state and need a refresh afterwards.
+REFRESHING_ACTIONS = frozenset(
+    {
+        "set_boost",
+        "set_boost_off",
+        "set_heating_mode",
+        "set_vacation",
+        "set_floor_limits",
+        "set_calibration_offset",
+        "set_power_control_cycle",
+        "set_child_lock",
+        "set_adaptive_control",
+        "set_force_percentage",
+        "set_energy_price",
+        "set_heating_power",
+        "set_floor_area",
+        "set_floor_sensor_type",
+        "set_led_brightness",
+        "set_energy_currency",
+        "set_daylight_saving",
     }
 )
 
@@ -244,12 +277,7 @@ class EnstoBluetoothDeviceCoordinator(
 
         result = await method(*args, **kwargs)
 
-        if action_name in {
-            "set_boost",
-            "set_boost_off",
-            "set_heating_mode",
-            "set_vacation",
-        }:
+        if action_name in REFRESHING_ACTIONS:
             await self.async_request_refresh()
 
         return result
@@ -351,9 +379,3 @@ class EnstoBluetoothDeviceCoordinator(
     def temperature_offset(self, value: float) -> None:
         """Set the configured temperature offset."""
         self._temperature_offset = float(value)
-
-    def apply_options(self, options: dict[str, Any]) -> None:
-        """Apply option overrides for device metadata and energy calculation."""
-        self._api.heating_power = options.get(CONF_HEATING_POWER)
-        self._api.floor_area = options.get(CONF_FLOOR_AREA)
-        self._api.sensor_type_name = options.get(CONF_SENSOR_TYPE)

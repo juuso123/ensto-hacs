@@ -16,10 +16,9 @@ from homeassistant.util import dt as dt_util
 
 from . import ensto_helper
 from .const import (
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
     CONF_RESET_CODE,
-    CONF_SENSOR_TYPE,
+    ENERGY_CURRENCY_CODES,
+    FLOOR_SENSOR_TYPES,
 )
 from .models import (
     EnstoThermostatBoostData,
@@ -78,12 +77,6 @@ class EnstoApi:
 
         if not self._reset_code:
             raise ValueError("Ensto reset code is empty")
-
-        self._heating_power_override: int | None = config.get(
-            CONF_HEATING_POWER
-        )
-        self._floor_area_override: int | None = config.get(CONF_FLOOR_AREA)
-        self._sensor_type_override: str | None = config.get(CONF_SENSOR_TYPE)
 
         self._last_time_sync: datetime | None = None
 
@@ -337,6 +330,48 @@ class EnstoApi:
                     "sensor info",
                     None,
                 ),
+                # Power control cycle (config entity)
+                "power_control_cycle": self._optional_read(
+                    ensto_helper.get_power_control_cycle(client),
+                    "power control cycle",
+                    None,
+                ),
+                # Child lock register (config entity)
+                "child_lock": self._optional_read(
+                    ensto_helper.get_child_lock_dict(client),
+                    "child lock",
+                    None,
+                ),
+                # Room temperature calibration (config entity)
+                "calibration": self._optional_read(
+                    ensto_helper.get_calibration_dict(client),
+                    "calibration",
+                    None,
+                ),
+                # Adaptive temperature control (config entity)
+                "adaptive": self._optional_read(
+                    client.read_gatt_char(ensto_helper.ADAPTIVE_CONTROL_UUID),
+                    "adaptive control",
+                    b"",
+                ),
+                # Application-stored energy unit and price (config entity)
+                "energy_unit": self._optional_read(
+                    ensto_helper.get_energy_unit_dict(client),
+                    "energy unit",
+                    None,
+                ),
+                # LED brightness (config entity)
+                "led_brightness": self._optional_read(
+                    ensto_helper.get_led_brightness_dict(client),
+                    "LED brightness",
+                    None,
+                ),
+                # Day-light saving enable flag (config entity)
+                "daylight_saving": self._optional_read(
+                    client.read_gatt_char(ensto_helper.DAYLIGHT_SAVING_UUID),
+                    "day-light saving",
+                    b"",
+                ),
             }
 
             results = await asyncio.gather(
@@ -390,18 +425,12 @@ class EnstoApi:
         async def _read_energy_data() -> tuple[dict, list]:
             """Read monitoring and real-time power data."""
             monitoring_task = self._optional_read(
-                ensto_helper.get_monitoring_dict(
-                    client,
-                    heating_power=self._heating_power_override,
-                ),
+                ensto_helper.get_monitoring_dict(client),
                 "energy monitoring",
                 {},
             )
             realtime_power_task = self._optional_read(
-                ensto_helper.get_realtime_power_dict(
-                    client,
-                    heating_power=self._heating_power_override,
-                ),
+                ensto_helper.get_realtime_power_dict(client),
                 "real-time power",
                 [],
             )
@@ -449,6 +478,17 @@ class EnstoApi:
         sensor_info = _safe_get(independent_results, "sensor_info", None)
         if not isinstance(sensor_info, dict):
             sensor_info = None
+        power_control_cycle = _safe_get(
+            independent_results, "power_control_cycle", None
+        )
+        child_lock = _safe_get(independent_results, "child_lock", None)
+        calibration = _safe_get(independent_results, "calibration", None)
+        adaptive_raw = _safe_get(independent_results, "adaptive", b"")
+        energy_unit = _safe_get(independent_results, "energy_unit", None)
+        led_brightness = _safe_get(
+            independent_results, "led_brightness", None
+        )
+        daylight_raw = _safe_get(independent_results, "daylight_saving", b"")
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -501,34 +541,58 @@ class EnstoApi:
             heating_mode=real_time.get("heatingMode"),
             active_mode=real_time.get("activeMode"),
             heating_power=(
-                self._heating_power_override
-                if self._heating_power_override is not None
-                else (
-                    ensto_helper.parse_heating_power(heating_power_raw)
-                    if heating_power_raw
-                    else None
-                )
+                ensto_helper.parse_heating_power(heating_power_raw)
+                if heating_power_raw
+                else None
             ),
             alarm=alarm_json if isinstance(alarm_json, dict) else None,
             floor_area=(
-                self._floor_area_override
-                if self._floor_area_override is not None
-                else (
-                    ensto_helper.parse_floor_area(floor_area_raw)
-                    if floor_area_raw
-                    else None
-                )
+                ensto_helper.parse_floor_area(floor_area_raw)
+                if floor_area_raw
+                else None
             ),
             sensor_type_name=(
-                self._sensor_type_override
-                if self._sensor_type_override is not None
-                else (sensor_info.get("sensorTypeName") if sensor_info else None)
+                sensor_info.get("sensorTypeName") if sensor_info else None
             ),
             floor_sensor_offset=(
                 sensor_info.get("floorSensorOffset") if sensor_info else None
             ),
             target_temperature_min=temperature_limits.get("low"),
             target_temperature_max=temperature_limits.get("high"),
+            power_control_cycle=(
+                int(power_control_cycle)
+                if power_control_cycle is not None
+                else None
+            ),
+            child_lock=(
+                child_lock.get("enabled") if child_lock else None
+            ),
+            room_calibration=(
+                calibration.get("roomCalibration") if calibration else None
+            ),
+            adaptive_control=(
+                bool(adaptive_raw[0])
+                if adaptive_raw
+                else None
+            ),
+            energy_price=(
+                energy_unit.get("price") if energy_unit else None
+            ),
+            energy_currency=(
+                energy_unit.get("currency") if energy_unit else None
+            ),
+            dst_enabled=(
+                bool(daylight_raw[0]) if daylight_raw else None
+            ),
+            led_red=(
+                led_brightness.get("red") if led_brightness else None
+            ),
+            led_green=(
+                led_brightness.get("green") if led_brightness else None
+            ),
+            led_blue=(
+                led_brightness.get("blue") if led_brightness else None
+            ),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
             boost=boost_data,
@@ -551,36 +615,6 @@ class EnstoApi:
         return await self._with_connection(
             lambda client: self._get_bluetooth_data(client, rssi)
         )
-
-    @property
-    def heating_power(self) -> int | None:
-        """Return the configured heating power override."""
-        return self._heating_power_override
-
-    @heating_power.setter
-    def heating_power(self, value: int | None) -> None:
-        """Set the heating power override used in energy calculations."""
-        self._heating_power_override = value
-
-    @property
-    def floor_area(self) -> int | None:
-        """Return the configured floor area override."""
-        return self._floor_area_override
-
-    @floor_area.setter
-    def floor_area(self, value: int | None) -> None:
-        """Set the floor area override."""
-        self._floor_area_override = value
-
-    @property
-    def sensor_type_name(self) -> str | None:
-        """Return the configured floor sensor type override."""
-        return self._sensor_type_override
-
-    @sensor_type_name.setter
-    def sensor_type_name(self, value: str | None) -> None:
-        """Set the floor sensor type override."""
-        self._sensor_type_override = value
 
     async def _maybe_sync_datetime(
         self,
@@ -685,6 +719,153 @@ class EnstoApi:
                 date_from,
                 date_to,
                 offset_degrees,
+                enabled,
+            )
+        )
+
+    async def set_floor_limits(self, low: float, high: float) -> None:
+        """Write the floor temperature limits (combination mode)."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_limits(
+                client,
+                self._reset_code,
+                low,
+                high,
+            )
+        )
+
+    async def set_calibration_offset(self, offset: float) -> None:
+        """Write the room temperature calibration offset."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_calibration_offset(
+                client,
+                self._reset_code,
+                offset,
+            )
+        )
+
+    async def set_power_control_cycle(self, minutes: int) -> None:
+        """Write the power control cycle."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_power_control_cycle(
+                client,
+                self._reset_code,
+                minutes,
+            )
+        )
+
+    async def set_child_lock(self, enabled: bool) -> None:
+        """Write the child lock register."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_child_lock(
+                client,
+                self._reset_code,
+                enabled,
+            )
+        )
+
+    async def set_adaptive_control(self, enabled: bool) -> None:
+        """Enable or disable adaptive temperature control."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_adaptive_control(
+                client,
+                self._reset_code,
+                enabled,
+            )
+        )
+
+    async def set_force_percentage(self, percentage: int) -> None:
+        """Write the force control potentiometer setpoint."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_force_percentage(
+                client,
+                self._reset_code,
+                percentage,
+            )
+        )
+
+    async def set_energy_price(self, price: float) -> None:
+        """Write the energy price, preserving the stored currency."""
+
+        async def _operation(client: BleakClient) -> bool:
+            unit = await ensto_helper.get_energy_unit_dict(client)
+            currency = int(unit.get("currency", 0)) if unit else 0
+            return await ensto_helper.set_energy_unit(
+                client,
+                self._reset_code,
+                currency,
+                price,
+            )
+
+        await self._with_connection(_operation)
+
+    async def set_heating_power(self, watts: int) -> None:
+        """Write the heating power stored on the device."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_heating_power(
+                client,
+                self._reset_code,
+                watts,
+            )
+        )
+
+    async def set_floor_area(self, area: int) -> None:
+        """Write the floor area stored on the device."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_area_value(
+                client,
+                self._reset_code,
+                area,
+            )
+        )
+
+    async def set_floor_sensor_type(self, type_name: str) -> None:
+        """Write the floor sensor type, keeping the sensor parameters."""
+        type_by_name = {
+            name: value for value, name in FLOOR_SENSOR_TYPES.items()
+        }
+        if type_name not in type_by_name:
+            raise ValueError(f"Unknown floor sensor type: {type_name}")
+
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_sensor_type(
+                client,
+                self._reset_code,
+                type_by_name[type_name],
+            )
+        )
+
+    async def set_led_brightness(self, channel: str, value: int) -> None:
+        """Write one LED brightness channel, preserving the others."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_led_channel(
+                client,
+                self._reset_code,
+                channel,
+                value,
+            )
+        )
+
+    async def set_energy_currency(self, currency_name: str) -> None:
+        """Write the energy currency code, preserving the stored price."""
+        currency = ENERGY_CURRENCY_CODES.get(currency_name)
+        if currency is None:
+            raise ValueError(f"Unknown energy currency: {currency_name}")
+
+        await self._with_connection(
+            lambda client: ensto_helper.set_energy_currency(
+                client,
+                self._reset_code,
+                currency,
+            )
+        )
+
+    async def set_daylight_saving(self, enabled: bool) -> None:
+        """Enable or disable the day-light saving logic."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_daylight_saving_enabled(
+                client,
+                self._reset_code,
                 enabled,
             )
         )
