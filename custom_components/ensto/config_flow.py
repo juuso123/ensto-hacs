@@ -27,6 +27,7 @@ from .const import (
     DOMAIN,
     ENSTO_MANUFACTURER_ID,
 )
+from .ensto_helper import get_normalized
 from .models import DiscoveryInfo
 
 _LOGGER = logging.getLogger(__name__)
@@ -131,7 +132,12 @@ class EnstoConfigFlow(ConfigFlow, domain=DOMAIN):
                 devices.append(
                     DiscoveryInfo(
                         rssi=info.rssi or adv.rssi or -999,
-                        name=device.name or adv.local_name or "Unknown",
+                        name=(
+                            get_normalized(
+                                device.name or adv.local_name or ""
+                            )
+                            or "Unknown"
+                        ),
                         address=device.address,
                         service_uuids=adv.service_uuids or [],
                         manufacturer_data=adv.manufacturer_data or {},
