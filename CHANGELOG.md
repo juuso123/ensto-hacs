@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.7.0] - 2026-12-07
+
+- Transliterate accented characters to base letters in device names (1c2531a)
+- Trim trailing nulls from device name and add latin-1 fallback for name decoding (e5d6363)
+- Remove heating power, floor area and floor sensor type from config options (now device-written config entities) (39be06d)
+- Add config entities for heating power, floor area, floor sensor type, LED brightness, energy currency and day-light saving (5c43b60)
+- Add config entities with device writes for floor limits, calibration, cycle, child lock, adaptive control, force % and energy price (d62cec4)
+- Add heating power, floor area and sensor type options with energy override (7ae3230)
+- Add diagnostic sensors for floor area, sensor type, offset and temperature limits (4984c8f)
+- Hide boost remaining when boost inactive; make boost/calendar/vacation primary entities (1e832a4)
+- Include floor area, sensor type, floor sensor offset and temp limits in diagnostics (8430d2b)
+- Hide output percentage sensors outside power/force modes (99ae139)
+- Add alarm, active mode, boost remaining and heating power entities (301e5ac)
+- Read all remaining device settings in get_information (f845152)
+- Parse real-time target % and potentiometer % and expose as sensors (c813199)
+- Add automatic thermostat date/time sync (e9a1f6a)
+
 ## [v0.6.0] - 2026-12-06
 
 - Make heating mode read-only: replace select entity with an enum sensor (fbe821f)
