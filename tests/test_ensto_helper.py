@@ -68,19 +68,23 @@ class TestGetNormalized:
     def test_strips_trailing_null_characters(self) -> None:
         assert (
             ensto_helper.get_normalized("Keitti\u00f6\u0000\u0000")
-            == "Keitti\u00f6"
+            == "Keittio"
         )
+
+    def test_transliterates_scandinavian_characters(self) -> None:
+        assert ensto_helper.get_normalized("Keitti\u00f6") == "Keittio"
+        assert ensto_helper.get_normalized("S\u00e4v\u00e5") == "Sava"
 
     def test_decodes_utf8_scandinavian_characters(self) -> None:
         assert (
             ensto_helper.get_normalized("Keitti\u00f6".encode("utf-8"))
-            == "Keitti\u00f6"
+            == "Keittio"
         )
 
     def test_falls_back_to_latin1(self) -> None:
         assert (
             ensto_helper.get_normalized("Keitti\u00f6".encode("latin-1"))
-            == "Keitti\u00f6"
+            == "Keittio"
         )
 
     def test_rejects_other_types(self) -> None:

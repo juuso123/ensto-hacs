@@ -1025,10 +1025,12 @@ async def set_datetime(client: BleakClient, date_time: datetime) -> None:
 
 
 def get_normalized(data: bytes | bytearray | str) -> str:
-    """Convert BLE data to a normalized Unicode string.
+    """Convert BLE data to a normalized, unaccented ASCII string.
 
     Names are UTF-8 when set by the app but devices may store latin-1,
     so latin-1 is used as a fallback instead of dropping the bytes.
+    Accented characters are transliterated to their base letter
+    (ä -> a, ö -> o, å -> a) so entity IDs and diagnostics stay ASCII.
     """
     if isinstance(data, str):
         raw_data = data.encode("utf-8", errors="ignore")
@@ -1048,7 +1050,14 @@ def get_normalized(data: bytes | bytearray | str) -> str:
     except UnicodeDecodeError:
         raw_string = raw_data.decode("latin-1")
 
-    return unicodedata.normalize("NFC", raw_string).strip("\x00 \t\r\n")
+    decomposed = unicodedata.normalize("NFD", raw_string)
+    unaccented = "".join(
+        character
+        for character in decomposed
+        if not unicodedata.combining(character)
+    )
+
+    return unicodedata.normalize("NFC", unaccented).strip("\x00 \t\r\n")
 
 
 async def get_calendar_mode(client: BleakClient) -> int:
