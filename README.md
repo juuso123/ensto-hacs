@@ -22,9 +22,6 @@ installable via the built-in Home Assistant Marketplace.
   when the heating mode is power or force), active mode, boost remaining
   time (while boost is active), heating power, signal strength, energy
   today
-- Optional overrides for the device's heating power, floor area and floor
-  sensor type in the integration options — the heating power override is
-  used when calculating energy usage
 - Config entities that write settings to the thermostat: floor temperature
   limits, room sensor calibration, power control cycle, child lock,
   adaptive control, force output percentage, energy price and currency,
@@ -169,24 +166,6 @@ in °F are converted to °C. Note that the external sensor changes only what
 Home Assistant displays; the thermostat itself always controls by its own
 sensors.
 
-## Device settings options
-
-The integration normally reads the device's own settings for heating
-power, floor area and floor sensor type. To override them (for example
-when the thermostat is not paired with the manufacturer app), select the
-thermostat and choose **Configure**:
-
-- **Heating power (W)** — the rated heating power used when converting
-  the thermostat's duty-cycle data into energy values. Leave empty to use
-  the value stored on the thermostat.
-- **Floor area (m²)** — the heated floor area shown in the floor area
-  sensor. Leave empty to use the device value.
-- **Floor sensor type** — the floor sensor model (for example `47kOhm`),
-  shown in the floor sensor type sensor. Leave empty to use the device
-  value.
-
-Empty fields always mean "use the value read from the thermostat".
-
 ## Config entities
 
 Device-stored settings are exposed as **configuration entities** that
@@ -214,9 +193,8 @@ device on every poll):
 - **Energy currency** — the currency code stored on the thermostat
   (EUR/SEK/NOK/RUB/USD); the stored price is preserved.
 - **Heating power** (W, 0–9999) and **Floor area** (m²) — the application
-  memory slots written to the device. Note that overrides set in the
-  integration options still take precedence for the reported sensors and
-  energy calculations.
+  memory slots written to the device; the device-stored heating power is
+  what the integration uses when calculating energy usage.
 - **Floor sensor type** — the floor sensor model (6,8kOhm…47kOhm). Only
   the type byte is replaced; the sensor parameters stored on the device
   are written back unchanged.

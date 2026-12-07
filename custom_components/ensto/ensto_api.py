@@ -16,10 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from . import ensto_helper
 from .const import (
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
     CONF_RESET_CODE,
-    CONF_SENSOR_TYPE,
     ENERGY_CURRENCY_CODES,
     FLOOR_SENSOR_TYPES,
 )
@@ -80,12 +77,6 @@ class EnstoApi:
 
         if not self._reset_code:
             raise ValueError("Ensto reset code is empty")
-
-        self._heating_power_override: int | None = config.get(
-            CONF_HEATING_POWER
-        )
-        self._floor_area_override: int | None = config.get(CONF_FLOOR_AREA)
-        self._sensor_type_override: str | None = config.get(CONF_SENSOR_TYPE)
 
         self._last_time_sync: datetime | None = None
 
@@ -434,18 +425,12 @@ class EnstoApi:
         async def _read_energy_data() -> tuple[dict, list]:
             """Read monitoring and real-time power data."""
             monitoring_task = self._optional_read(
-                ensto_helper.get_monitoring_dict(
-                    client,
-                    heating_power=self._heating_power_override,
-                ),
+                ensto_helper.get_monitoring_dict(client),
                 "energy monitoring",
                 {},
             )
             realtime_power_task = self._optional_read(
-                ensto_helper.get_realtime_power_dict(
-                    client,
-                    heating_power=self._heating_power_override,
-                ),
+                ensto_helper.get_realtime_power_dict(client),
                 "real-time power",
                 [],
             )
@@ -556,28 +541,18 @@ class EnstoApi:
             heating_mode=real_time.get("heatingMode"),
             active_mode=real_time.get("activeMode"),
             heating_power=(
-                self._heating_power_override
-                if self._heating_power_override is not None
-                else (
-                    ensto_helper.parse_heating_power(heating_power_raw)
-                    if heating_power_raw
-                    else None
-                )
+                ensto_helper.parse_heating_power(heating_power_raw)
+                if heating_power_raw
+                else None
             ),
             alarm=alarm_json if isinstance(alarm_json, dict) else None,
             floor_area=(
-                self._floor_area_override
-                if self._floor_area_override is not None
-                else (
-                    ensto_helper.parse_floor_area(floor_area_raw)
-                    if floor_area_raw
-                    else None
-                )
+                ensto_helper.parse_floor_area(floor_area_raw)
+                if floor_area_raw
+                else None
             ),
             sensor_type_name=(
-                self._sensor_type_override
-                if self._sensor_type_override is not None
-                else (sensor_info.get("sensorTypeName") if sensor_info else None)
+                sensor_info.get("sensorTypeName") if sensor_info else None
             ),
             floor_sensor_offset=(
                 sensor_info.get("floorSensorOffset") if sensor_info else None
@@ -640,36 +615,6 @@ class EnstoApi:
         return await self._with_connection(
             lambda client: self._get_bluetooth_data(client, rssi)
         )
-
-    @property
-    def heating_power(self) -> int | None:
-        """Return the configured heating power override."""
-        return self._heating_power_override
-
-    @heating_power.setter
-    def heating_power(self, value: int | None) -> None:
-        """Set the heating power override used in energy calculations."""
-        self._heating_power_override = value
-
-    @property
-    def floor_area(self) -> int | None:
-        """Return the configured floor area override."""
-        return self._floor_area_override
-
-    @floor_area.setter
-    def floor_area(self, value: int | None) -> None:
-        """Set the floor area override."""
-        self._floor_area_override = value
-
-    @property
-    def sensor_type_name(self) -> str | None:
-        """Return the configured floor sensor type override."""
-        return self._sensor_type_override
-
-    @sensor_type_name.setter
-    def sensor_type_name(self, value: str | None) -> None:
-        """Set the floor sensor type override."""
-        self._sensor_type_override = value
 
     async def _maybe_sync_datetime(
         self,

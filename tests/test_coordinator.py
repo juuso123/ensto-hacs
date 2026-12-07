@@ -13,11 +13,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ensto.const import (
     CONF_CONNECTED,
     CONF_CONNECTION_FAIL_COUNT,
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
     CONF_LAST_SUCCESS,
     CONF_RESET_CODE,
-    CONF_SENSOR_TYPE,
     CONF_TEMPERATURE_OFFSET,
     DOMAIN,
 )
@@ -196,28 +193,3 @@ async def test_temperature_offset(
     assert coordinator.temperature_offset == 5.0
 
 
-async def test_apply_options_sets_api_overrides(
-    coordinator: EnstoBluetoothDeviceCoordinator,
-) -> None:
-    """Test that apply_options applies device-setting overrides to the API."""
-    assert coordinator._api.heating_power is None
-    assert coordinator._api.floor_area is None
-    assert coordinator._api.sensor_type_name is None
-
-    coordinator.apply_options(
-        {
-            CONF_HEATING_POWER: 300,
-            CONF_FLOOR_AREA: 40,
-            CONF_SENSOR_TYPE: "47kOhm",
-        }
-    )
-
-    assert coordinator._api.heating_power == 300
-    assert coordinator._api.floor_area == 40
-    assert coordinator._api.sensor_type_name == "47kOhm"
-
-    coordinator.apply_options({})
-
-    assert coordinator._api.heating_power is None
-    assert coordinator._api.floor_area is None
-    assert coordinator._api.sensor_type_name is None

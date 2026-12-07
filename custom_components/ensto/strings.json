@@ -29,10 +29,7 @@
         "data": {
           "temperature_offset": "Default boost offset degrees",
           "external_temperature_entity": "External room temperature sensor",
-          "external_humidity_entity": "External humidity sensor",
-          "heating_power": "Heating power (W, used for energy calculation; empty = use device value)",
-          "floor_area": "Floor area (m\u00b2; empty = use device value)",
-          "sensor_type": "Floor sensor type (empty = use device value)"
+          "external_humidity_entity": "External humidity sensor"
         },
         "description": "Set the options for the thermostat"
       }
@@ -89,7 +86,7 @@
         },
         "offset_temperature": {
           "name": "Temperature offset",
-          "description": "Temperature offset in \u00b0C during vacation (-50.0 to 50.0)."
+          "description": "Temperature offset in °C during vacation (-50.0 to 50.0)."
         },
         "enabled": {
           "name": "Enable",

@@ -871,8 +871,8 @@ class TestParseFloorArea:
             ensto_helper.parse_floor_area(b"\x28")
 
 
-class TestHeatingPowerOverride:
-    """Test the heating_power override in consumption readers."""
+class TestConsumptionReaders:
+    """Test get_monitoring_dict and get_realtime_power_dict."""
 
     @staticmethod
     def _client(reads: dict[str, bytes]) -> MagicMock:
@@ -895,26 +895,7 @@ class TestHeatingPowerOverride:
         """Wrap a payload in a single final GATT packet."""
         return bytes([0x40]) + payload
 
-    async def test_monitoring_uses_override_without_device_read(self) -> None:
-        client = self._client(
-            {
-                ensto_helper.POWER_UUID: self._final_packet(
-                    self._monitoring_payload()
-                )
-            }
-        )
-
-        result = await ensto_helper.get_monitoring_dict(
-            client, heating_power=300
-        )
-
-        assert result["onOffRatio7Days"][0]["consumption"] == 3.6
-        call_uuids = [
-            call.args[0] for call in client.read_gatt_char.await_args_list
-        ]
-        assert ensto_helper.HEATING_POWER_UUID not in call_uuids
-
-    async def test_monitoring_without_override_reads_device_power(self) -> None:
+    async def test_monitoring_uses_device_power(self) -> None:
         client = self._client(
             {
                 ensto_helper.POWER_UUID: self._final_packet(
@@ -928,21 +909,30 @@ class TestHeatingPowerOverride:
 
         assert result["onOffRatio7Days"][0]["consumption"] == 2.4
 
-    async def test_realtime_power_uses_override(self) -> None:
+    async def test_monitoring_monthly_records(self) -> None:
+        client = self._client(
+            {
+                ensto_helper.POWER_UUID: self._final_packet(
+                    self._monitoring_payload()
+                ),
+                ensto_helper.HEATING_POWER_UUID: struct.pack("<H", 200),
+            }
+        )
+
+        result = await ensto_helper.get_monitoring_dict(client)
+
+        assert result["onOffRatio12Months"][0]["ratio"] == 50
+
+    async def test_realtime_power_uses_device_power(self) -> None:
         client = self._client(
             {
                 ensto_helper.REAL_TIME_POWER_UUID: self._final_packet(
                     bytes([14, 1, 12, 26]) + bytes([0, 50])
-                )
+                ),
+                ensto_helper.HEATING_POWER_UUID: struct.pack("<H", 300),
             }
         )
 
-        result = await ensto_helper.get_realtime_power_dict(
-            client, heating_power=300
-        )
+        result = await ensto_helper.get_realtime_power_dict(client)
 
-        call_uuids = [
-            call.args[0] for call in client.read_gatt_char.await_args_list
-        ]
-        assert ensto_helper.HEATING_POWER_UUID not in call_uuids
         assert result[0]["consumption"] == 0.15

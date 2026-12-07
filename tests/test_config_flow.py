@@ -14,9 +14,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 import voluptuous as vol
 
 from custom_components.ensto.const import (
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
-    CONF_SENSOR_TYPE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
@@ -259,36 +256,3 @@ async def test_options_flow_defaults_to_default_offset(
     assert default == DEFAULT_TEMPERATURE_OFFSET
 
 
-async def test_options_flow_stores_device_settings(
-    hass: HomeAssistant,
-) -> None:
-    """Test that the options flow stores heating power, area and sensor type."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=NORMALIZED_ADDRESS,
-        data={CONF_ADDRESS: ADDRESS},
-        options={},
-    )
-    entry.add_to_hass(hass)
-
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] == FlowResultType.FORM
-
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        user_input={
-            CONF_TEMPERATURE_OFFSET: 2,
-            CONF_HEATING_POWER: 300,
-            CONF_FLOOR_AREA: 40,
-            CONF_SENSOR_TYPE: "47kOhm",
-        },
-    )
-    await hass.async_block_till_done()
-
-    assert result["type"] == FlowResultType.CREATE_ENTRY
-    assert entry.options == {
-        CONF_TEMPERATURE_OFFSET: 2.0,
-        CONF_HEATING_POWER: 300,
-        CONF_FLOOR_AREA: 40,
-        CONF_SENSOR_TYPE: "47kOhm",
-    }

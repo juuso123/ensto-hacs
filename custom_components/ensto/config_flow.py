@@ -22,14 +22,10 @@ import voluptuous as vol
 from .const import (
     CONF_EXTERNAL_HUMIDITY_ENTITY,
     CONF_EXTERNAL_TEMP_ENTITY,
-    CONF_FLOOR_AREA,
-    CONF_HEATING_POWER,
-    CONF_SENSOR_TYPE,
     CONF_TEMPERATURE_OFFSET,
     DEFAULT_TEMPERATURE_OFFSET,
     DOMAIN,
     ENSTO_MANUFACTURER_ID,
-    FLOOR_SENSOR_TYPE_NAMES,
 )
 from .models import DiscoveryInfo
 
@@ -239,49 +235,6 @@ class OptionsFlowHandler(OptionsFlow):
                     },
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
-                ),
-                vol.Optional(
-                    CONF_HEATING_POWER,
-                    description={
-                        "suggested_value": self.config_entry.options.get(
-                            CONF_HEATING_POWER
-                        )
-                    },
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0,
-                        max=9999,
-                        unit_of_measurement="W",
-                        mode=selector.NumberSelectorMode.BOX,
-                    )
-                ),
-                vol.Optional(
-                    CONF_FLOOR_AREA,
-                    description={
-                        "suggested_value": self.config_entry.options.get(
-                            CONF_FLOOR_AREA
-                        )
-                    },
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0,
-                        max=10000,
-                        unit_of_measurement="m²",
-                        mode=selector.NumberSelectorMode.BOX,
-                    )
-                ),
-                vol.Optional(
-                    CONF_SENSOR_TYPE,
-                    description={
-                        "suggested_value": self.config_entry.options.get(
-                            CONF_SENSOR_TYPE
-                        )
-                    },
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=FLOOR_SENSOR_TYPE_NAMES,
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
                 ),
             }
         )
