@@ -26,6 +26,7 @@ from .const import (
     DOMAIN,
 )
 from .ensto_api import EnstoApi, EnstoError
+from .ensto_helper import get_normalized
 from .models import EnstoThermostatData
 
 _LOGGER = logging.getLogger(__name__)
@@ -99,7 +100,9 @@ class EnstoBluetoothDeviceCoordinator(
     ) -> None:
         """Initialize the coordinator."""
         self._address: str = config[CONF_ADDRESS]
-        self._device_name: str = config[CONF_NAME]
+        self._device_name: str = (
+            get_normalized(config[CONF_NAME]) or config[CONF_NAME]
+        )
         self._api = EnstoApi(hass, config)
 
         # Compatibility aliases. Remove after checking all callers.
