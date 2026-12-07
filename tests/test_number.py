@@ -276,3 +276,87 @@ async def test_set_energy_price(
         await hass.async_block_till_done()
 
     write_mock.assert_awaited_once_with(0.15)
+
+
+async def test_heating_power_and_floor_area_numbers(
+    hass: HomeAssistant,
+) -> None:
+    """Test the heating power and floor area config numbers."""
+    await _create_entry_with_data(
+        hass,
+        thermostat_data(heating_power=270, floor_area=40),
+    )
+
+    power = hass.states.get("number.kitchen_heating_power")
+    assert power is not None
+    assert float(power.state) == 270
+    assert power.attributes["unit_of_measurement"] == "W"
+
+    area = hass.states.get("number.kitchen_floor_area")
+    assert area is not None
+    assert float(area.state) == 40
+    assert area.attributes["unit_of_measurement"] == "m²"
+
+
+async def test_set_heating_power(
+    hass: HomeAssistant,
+) -> None:
+    """Test the heating power number writes to the device."""
+    await _create_entry_with_data(hass, thermostat_data(heating_power=270))
+
+    with patch.object(
+        EnstoApi, "set_heating_power", new_callable=AsyncMock
+    ) as write_mock:
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.kitchen_heating_power", "value": 300},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    write_mock.assert_awaited_once_with(300)
+
+
+async def test_set_floor_area(
+    hass: HomeAssistant,
+) -> None:
+    """Test the floor area number writes to the device."""
+    await _create_entry_with_data(hass, thermostat_data(floor_area=40))
+
+    with patch.object(
+        EnstoApi, "set_floor_area", new_callable=AsyncMock
+    ) as write_mock:
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.kitchen_floor_area", "value": 45},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    write_mock.assert_awaited_once_with(45)
+
+
+async def test_led_numbers_report_and_write(
+    hass: HomeAssistant,
+) -> None:
+    """Test the LED brightness numbers report state and write one channel."""
+    await _create_entry_with_data(hass, thermostat_data())
+
+    red = hass.states.get("number.kitchen_led_red")
+    assert red is not None
+    assert float(red.state) == 50
+
+    with patch.object(
+        EnstoApi, "set_led_brightness", new_callable=AsyncMock
+    ) as write_mock:
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.kitchen_led_green", "value": 80},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    write_mock.assert_awaited_once_with("green", 80)

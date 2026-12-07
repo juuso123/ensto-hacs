@@ -12,6 +12,8 @@ from homeassistant.components.number import (
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
+    UnitOfArea,
+    UnitOfPower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -114,6 +116,68 @@ NUMBER_DESCRIPTIONS: tuple[EnstoNumberEntityDescription, ...] = (
         has_entity_name=True,
         action="set_energy_price",
     ),
+    EnstoNumberEntityDescription(
+        key="heating_power",
+        name="Heating power",
+        native_min_value=0,
+        native_max_value=9999,
+        native_step=1,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+        action="set_heating_power",
+        integer=True,
+    ),
+    EnstoNumberEntityDescription(
+        key="floor_area",
+        name="Floor area",
+        native_min_value=0,
+        native_max_value=65535,
+        native_step=1,
+        native_unit_of_measurement=UnitOfArea.SQUARE_METERS,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+        action="set_floor_area",
+        integer=True,
+    ),
+    EnstoNumberEntityDescription(
+        key="led_red",
+        name="LED red",
+        native_min_value=0,
+        native_max_value=100,
+        native_step=1,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+        action="set_led_brightness",
+        integer=True,
+    ),
+    EnstoNumberEntityDescription(
+        key="led_green",
+        name="LED green",
+        native_min_value=0,
+        native_max_value=100,
+        native_step=1,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+        action="set_led_brightness",
+        integer=True,
+    ),
+    EnstoNumberEntityDescription(
+        key="led_blue",
+        name="LED blue",
+        native_min_value=0,
+        native_max_value=100,
+        native_step=1,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+        action="set_led_brightness",
+        integer=True,
+    ),
 )
 
 
@@ -204,6 +268,31 @@ class EnstoFloorLimitNumber(EnstoBluetoothThermostatNumber):
             raise HomeAssistantError(err) from err
 
 
+class EnstoLedChannelNumber(EnstoBluetoothThermostatNumber):
+    """LED brightness number writing a single channel."""
+
+    def __init__(
+        self,
+        coordinator: EnstoBluetoothDeviceCoordinator,
+        description: EnstoNumberEntityDescription,
+        channel: str,
+    ) -> None:
+        """Initialize the LED channel entity."""
+        super().__init__(coordinator, description)
+        self._channel = channel
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Write the channel brightness to the thermostat."""
+        try:
+            await self.coordinator.async_perform_action(
+                "set_led_brightness",
+                self._channel,
+                int(round(value)),
+            )
+        except ValueError as err:
+            raise HomeAssistantError(err) from err
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry,
@@ -220,6 +309,14 @@ async def async_setup_entry(
                     coordinator,
                     description,
                     is_high=description.key == FLOOR_LIMIT_MAX,
+                )
+            )
+        elif description.key.startswith("led_"):
+            entities.append(
+                EnstoLedChannelNumber(
+                    coordinator,
+                    description,
+                    description.key.removeprefix("led_"),
                 )
             )
         else:

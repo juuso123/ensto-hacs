@@ -78,3 +78,13 @@ FLOOR_SENSOR_TYPES: Final = {
     7: "47kOhm",
 }
 FLOOR_SENSOR_TYPE_NAMES: Final = list(FLOOR_SENSOR_TYPES.values())
+
+# Spec 2.2.15: example currency codes used by the mobile application.
+ENERGY_CURRENCY_CODES: Final = {
+    "EUR": 1,
+    "SEK": 2,
+    "NOK": 3,
+    "RUB": 4,
+    "USD": 5,
+}
+ENERGY_CURRENCY_NAMES: Final = list(ENERGY_CURRENCY_CODES)

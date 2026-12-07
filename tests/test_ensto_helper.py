@@ -274,6 +274,112 @@ class TestConfigWrites:
         assert uuid == ensto_helper.ENERGY_UNIT_UUID
         assert payload == struct.pack("<BBH", 1, 0, 120)
 
+    async def test_set_heating_power_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_heating_power(
+            client, self.RESET_CODE, 270
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.HEATING_POWER_UUID
+        assert payload == struct.pack("<H", 270)
+
+    async def test_set_heating_power_out_of_range(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="out of range"):
+            await ensto_helper.set_heating_power(
+                client, self.RESET_CODE, 10000
+            )
+
+    async def test_set_floor_area_value_payload(self) -> None:
+        client = _client_with_reads({})
+
+        result = await ensto_helper.set_floor_area_value(
+            client, self.RESET_CODE, 40
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.FLOOR_AREA_UUID
+        assert payload == struct.pack("<H", 40)
+
+    async def test_set_floor_sensor_type_keeps_parameters(self) -> None:
+        sensor_config = bytes([2]) + bytes(range(1, 13))
+        client = _client_with_reads(
+            {ensto_helper.SENSOR_TYPE_UUID: sensor_config}
+        )
+
+        result = await ensto_helper.set_floor_sensor_type(
+            client, self.RESET_CODE, 7
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.SENSOR_TYPE_UUID
+        assert payload == bytes([7]) + bytes(range(1, 13))
+
+    async def test_set_floor_sensor_type_invalid(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="Invalid floor sensor type"):
+            await ensto_helper.set_floor_sensor_type(
+                client, self.RESET_CODE, 9
+            )
+
+    async def test_set_led_channel_preserves_others(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.LED_BRIGHTNESS_UUID: bytes([10, 20, 30])}
+        )
+
+        result = await ensto_helper.set_led_channel(
+            client, self.RESET_CODE, "green", 80
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.LED_BRIGHTNESS_UUID
+        assert payload == bytes([10, 80, 30])
+
+    async def test_set_led_channel_invalid(self) -> None:
+        client = _client_with_reads({})
+
+        with pytest.raises(ValueError, match="Invalid LED channel"):
+            await ensto_helper.set_led_channel(
+                client, self.RESET_CODE, "yellow", 50
+            )
+
+    async def test_set_energy_currency_preserves_price(self) -> None:
+        client = _client_with_reads(
+            {ensto_helper.ENERGY_UNIT_UUID: struct.pack("<BBH", 1, 0, 120)}
+        )
+
+        result = await ensto_helper.set_energy_currency(
+            client, self.RESET_CODE, 5
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.ENERGY_UNIT_UUID
+        assert payload == struct.pack("<BBH", 5, 0, 120)
+
+    async def test_set_daylight_saving_preserves_offsets(self) -> None:
+        dst_config = bytes([1, 0]) + struct.pack("<hhh", 1, 2, 120)
+        client = _client_with_reads(
+            {ensto_helper.DAYLIGHT_SAVING_UUID: dst_config}
+        )
+
+        result = await ensto_helper.set_daylight_saving_enabled(
+            client, self.RESET_CODE, False
+        )
+
+        assert result is True
+        uuid, payload = self._written_payload(client)
+        assert uuid == ensto_helper.DAYLIGHT_SAVING_UUID
+        assert payload == bytes([0, 0]) + struct.pack("<hhh", 1, 2, 120)
+
 
 class TestGetRealTimeDict:
     """Test get_real_time_dict."""

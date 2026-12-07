@@ -16,6 +16,8 @@ from bleak import BleakClient, BleakError
 from dateutil import tz
 from dateutil.relativedelta import relativedelta
 
+from .const import FLOOR_SENSOR_TYPES
+
 _LOGGER = logging.getLogger(__name__)
 
 # GATT characteristic UUIDs
@@ -1686,6 +1688,171 @@ async def set_energy_unit(
         client.address,
         currency,
         price,
+    )
+
+    return True
+
+
+async def set_heating_power(
+    client: BleakClient,
+    reset_code: bytes,
+    watts: int,
+) -> bool:
+    """Write the application-stored heating power (0-9999 W)."""
+    if not 0 <= watts <= 9999:
+        raise ValueError(f"Heating power out of range (0-9999 W): {watts}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        HEATING_POWER_UUID,
+        struct.pack("<H", int(watts)),
+    )
+
+    _LOGGER.info(
+        "Set heating power to %s W on %s",
+        watts,
+        client.address,
+    )
+
+    return True
+
+
+async def set_floor_area_value(
+    client: BleakClient,
+    reset_code: bytes,
+    area: int,
+) -> bool:
+    """Write the application-stored floor area to heat."""
+    if not 0 <= area <= 0xFFFF:
+        raise ValueError(f"Floor area out of range: {area}")
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(
+        client,
+        FLOOR_AREA_UUID,
+        struct.pack("<H", int(area)),
+    )
+
+    _LOGGER.info(
+        "Set floor area to %s m2 on %s",
+        area,
+        client.address,
+    )
+
+    return True
+
+
+async def set_floor_sensor_type(
+    client: BleakClient,
+    reset_code: bytes,
+    sensor_type: int,
+) -> bool:
+    """Write the floor sensor type, keeping the stored sensor parameters.
+
+    The sensor configuration is a 13-byte record; only BYTE[0] (the sensor
+    type) is replaced and the application-stored parameters are written
+    back unchanged.
+    """
+    if sensor_type not in FLOOR_SENSOR_TYPES:
+        raise ValueError(f"Invalid floor sensor type: {sensor_type}")
+
+    current = await client.read_gatt_char(SENSOR_TYPE_UUID)
+    validate_gatt_length(current, 13, SENSOR_TYPE_UUID)
+
+    payload = bytes([sensor_type]) + bytes(current[1:13])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, SENSOR_TYPE_UUID, payload)
+
+    _LOGGER.info(
+        "Set floor sensor type to %s on %s",
+        FLOOR_SENSOR_TYPES[sensor_type],
+        client.address,
+    )
+
+    return True
+
+
+LED_CHANNELS = ("red", "green", "blue")
+
+
+async def set_led_channel(
+    client: BleakClient,
+    reset_code: bytes,
+    channel: str,
+    value: int,
+) -> bool:
+    """Write one LED brightness channel (0-100), preserving the others."""
+    if channel not in LED_CHANNELS:
+        raise ValueError(f"Invalid LED channel: {channel}")
+
+    if not 0 <= value <= 100:
+        raise ValueError(f"LED brightness out of range (0-100): {value}")
+
+    current = await client.read_gatt_char(LED_BRIGHTNESS_UUID)
+    validate_gatt_length(current, 3, LED_BRIGHTNESS_UUID)
+
+    payload = bytearray(current[:3])
+    payload[LED_CHANNELS.index(channel)] = int(value)
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, LED_BRIGHTNESS_UUID, bytes(payload))
+
+    _LOGGER.info(
+        "Set LED %s brightness to %s on %s",
+        channel,
+        value,
+        client.address,
+    )
+
+    return True
+
+
+async def set_energy_currency(
+    client: BleakClient,
+    reset_code: bytes,
+    currency: int,
+) -> bool:
+    """Write the energy currency code, preserving the stored price."""
+    if not 0 <= currency <= 255:
+        raise ValueError(f"Invalid energy currency code: {currency}")
+
+    current = await client.read_gatt_char(ENERGY_UNIT_UUID)
+    validate_gatt_length(current, 4, ENERGY_UNIT_UUID)
+
+    payload = bytes([int(currency)]) + bytes(current[1:4])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, ENERGY_UNIT_UUID, payload)
+
+    _LOGGER.info(
+        "Set energy currency to %s on %s",
+        currency,
+        client.address,
+    )
+
+    return True
+
+
+async def set_daylight_saving_enabled(
+    client: BleakClient,
+    reset_code: bytes,
+    enabled: bool,
+) -> bool:
+    """Enable or disable the day-light saving logic, keeping the offsets."""
+    current = await client.read_gatt_char(DAYLIGHT_SAVING_UUID)
+    validate_gatt_length(current, 8, DAYLIGHT_SAVING_UUID)
+
+    payload = bytes([1 if enabled else 0]) + bytes(current[1:8])
+
+    await write_reset_char(client, reset_code)
+    await write_gatt_char(client, DAYLIGHT_SAVING_UUID, payload)
+
+    _LOGGER.info(
+        "Set day-light saving to %s on %s",
+        enabled,
+        client.address,
     )
 
     return True

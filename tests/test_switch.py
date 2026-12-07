@@ -136,3 +136,27 @@ async def test_switch_unavailable_when_device_value_missing(
         hass.states.get("switch.kitchen_adaptive_control").state
         == "unavailable"
     )
+
+
+async def test_daylight_saving_switch_turns_off(
+    hass: HomeAssistant,
+) -> None:
+    """Test turning the day-light saving switch off writes to the device."""
+    await _create_entry_with_data(hass, thermostat_data(dst_enabled=True))
+
+    state = hass.states.get("switch.kitchen_day_light_saving")
+    assert state is not None
+    assert state.state == "on"
+
+    with patch.object(
+        EnstoApi, "set_daylight_saving", new_callable=AsyncMock
+    ) as write_mock:
+        await hass.services.async_call(
+            "switch",
+            "turn_off",
+            {"entity_id": "switch.kitchen_day_light_saving"},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    write_mock.assert_awaited_once_with(False)

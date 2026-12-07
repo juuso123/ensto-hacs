@@ -27,7 +27,9 @@ installable via the built-in Home Assistant Marketplace.
   used when calculating energy usage
 - Config entities that write settings to the thermostat: floor temperature
   limits, room sensor calibration, power control cycle, child lock,
-  adaptive control, force output percentage and energy price
+  adaptive control, force output percentage, energy price and currency,
+  heating power, floor area, floor sensor type, LED brightness and
+  day-light saving
 - Binary sensors: relay state, boost, calendar, vacation, alarm
   (floor/room sensor faults and other thermostat alarms)
 - Services: `set_boost`, `set_vacation`, `get_information`
@@ -209,6 +211,19 @@ device on every poll):
 - **Energy price** — the energy unit price stored on the thermostat (used
   by the manufacturer app; the currency code already stored on the device
   is preserved).
+- **Energy currency** — the currency code stored on the thermostat
+  (EUR/SEK/NOK/RUB/USD); the stored price is preserved.
+- **Heating power** (W, 0–9999) and **Floor area** (m²) — the application
+  memory slots written to the device. Note that overrides set in the
+  integration options still take precedence for the reported sensors and
+  energy calculations.
+- **Floor sensor type** — the floor sensor model (6,8kOhm…47kOhm). Only
+  the type byte is replaced; the sensor parameters stored on the device
+  are written back unchanged.
+- **LED red / green / blue** (0–100) — the LED brightness channels;
+  writing one channel preserves the others.
+- **Day-light saving** (switch) — enables or disables the automatic
+  summer/winter time change, keeping the stored timezone offsets.
 
 These entities are hidden by default under the device's **Configuration**
 section.

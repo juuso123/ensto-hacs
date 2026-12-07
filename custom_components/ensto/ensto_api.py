@@ -20,6 +20,8 @@ from .const import (
     CONF_HEATING_POWER,
     CONF_RESET_CODE,
     CONF_SENSOR_TYPE,
+    ENERGY_CURRENCY_CODES,
+    FLOOR_SENSOR_TYPES,
 )
 from .models import (
     EnstoThermostatBoostData,
@@ -367,6 +369,18 @@ class EnstoApi:
                     "energy unit",
                     None,
                 ),
+                # LED brightness (config entity)
+                "led_brightness": self._optional_read(
+                    ensto_helper.get_led_brightness_dict(client),
+                    "LED brightness",
+                    None,
+                ),
+                # Day-light saving enable flag (config entity)
+                "daylight_saving": self._optional_read(
+                    client.read_gatt_char(ensto_helper.DAYLIGHT_SAVING_UUID),
+                    "day-light saving",
+                    b"",
+                ),
             }
 
             results = await asyncio.gather(
@@ -486,6 +500,10 @@ class EnstoApi:
         calibration = _safe_get(independent_results, "calibration", None)
         adaptive_raw = _safe_get(independent_results, "adaptive", b"")
         energy_unit = _safe_get(independent_results, "energy_unit", None)
+        led_brightness = _safe_get(
+            independent_results, "led_brightness", None
+        )
+        daylight_raw = _safe_get(independent_results, "daylight_saving", b"")
 
         # Process boost data
         boost_data = EnstoThermostatBoostData(
@@ -584,6 +602,21 @@ class EnstoApi:
             ),
             energy_price=(
                 energy_unit.get("price") if energy_unit else None
+            ),
+            energy_currency=(
+                energy_unit.get("currency") if energy_unit else None
+            ),
+            dst_enabled=(
+                bool(daylight_raw[0]) if daylight_raw else None
+            ),
+            led_red=(
+                led_brightness.get("red") if led_brightness else None
+            ),
+            led_green=(
+                led_brightness.get("green") if led_brightness else None
+            ),
+            led_blue=(
+                led_brightness.get("blue") if led_brightness else None
             ),
             relay_state=real_time.get("heat"),
             signal_strength=rssi,
@@ -820,3 +853,74 @@ class EnstoApi:
             )
 
         await self._with_connection(_operation)
+
+    async def set_heating_power(self, watts: int) -> None:
+        """Write the heating power stored on the device."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_heating_power(
+                client,
+                self._reset_code,
+                watts,
+            )
+        )
+
+    async def set_floor_area(self, area: int) -> None:
+        """Write the floor area stored on the device."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_area_value(
+                client,
+                self._reset_code,
+                area,
+            )
+        )
+
+    async def set_floor_sensor_type(self, type_name: str) -> None:
+        """Write the floor sensor type, keeping the sensor parameters."""
+        type_by_name = {
+            name: value for value, name in FLOOR_SENSOR_TYPES.items()
+        }
+        if type_name not in type_by_name:
+            raise ValueError(f"Unknown floor sensor type: {type_name}")
+
+        await self._with_connection(
+            lambda client: ensto_helper.set_floor_sensor_type(
+                client,
+                self._reset_code,
+                type_by_name[type_name],
+            )
+        )
+
+    async def set_led_brightness(self, channel: str, value: int) -> None:
+        """Write one LED brightness channel, preserving the others."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_led_channel(
+                client,
+                self._reset_code,
+                channel,
+                value,
+            )
+        )
+
+    async def set_energy_currency(self, currency_name: str) -> None:
+        """Write the energy currency code, preserving the stored price."""
+        currency = ENERGY_CURRENCY_CODES.get(currency_name)
+        if currency is None:
+            raise ValueError(f"Unknown energy currency: {currency_name}")
+
+        await self._with_connection(
+            lambda client: ensto_helper.set_energy_currency(
+                client,
+                self._reset_code,
+                currency,
+            )
+        )
+
+    async def set_daylight_saving(self, enabled: bool) -> None:
+        """Enable or disable the day-light saving logic."""
+        await self._with_connection(
+            lambda client: ensto_helper.set_daylight_saving_enabled(
+                client,
+                self._reset_code,
+                enabled,
+            )
+        )

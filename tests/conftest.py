@@ -102,6 +102,11 @@ def thermostat_data(**overrides: Any) -> EnstoThermostatData:
         "room_calibration": 0.0,
         "adaptive_control": True,
         "energy_price": 0.12,
+        "energy_currency": 1,
+        "dst_enabled": True,
+        "led_red": 50,
+        "led_green": 50,
+        "led_blue": 50,
         "relay_state": True,
         "signal_strength": -58,
         "boost": EnstoThermostatBoostData(

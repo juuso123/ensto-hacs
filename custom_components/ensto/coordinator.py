@@ -53,6 +53,12 @@ ALLOWED_ACTIONS = frozenset(
         "set_adaptive_control",
         "set_force_percentage",
         "set_energy_price",
+        "set_heating_power",
+        "set_floor_area",
+        "set_floor_sensor_type",
+        "set_led_brightness",
+        "set_energy_currency",
+        "set_daylight_saving",
     }
 )
 
@@ -70,6 +76,12 @@ REFRESHING_ACTIONS = frozenset(
         "set_adaptive_control",
         "set_force_percentage",
         "set_energy_price",
+        "set_heating_power",
+        "set_floor_area",
+        "set_floor_sensor_type",
+        "set_led_brightness",
+        "set_energy_currency",
+        "set_daylight_saving",
     }
 )
 

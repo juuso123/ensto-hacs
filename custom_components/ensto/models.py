@@ -59,6 +59,11 @@ class EnstoThermostatData:
     room_calibration: float | None = None
     adaptive_control: bool | None = None
     energy_price: float | None = None
+    energy_currency: int | None = None
+    dst_enabled: bool | None = None
+    led_red: int | None = None
+    led_green: int | None = None
+    led_blue: int | None = None
 
     # Energy period start times (from Ensto device timestamps)
     energy_current_hour_start: datetime | None = None
@@ -107,6 +112,11 @@ class EnstoThermostatData:
             "room_calibration": self.room_calibration,
             "adaptive_control": self.adaptive_control,
             "energy_price": self.energy_price,
+            "energy_currency": self.energy_currency,
+            "dst_enabled": self.dst_enabled,
+            "led_red": self.led_red,
+            "led_green": self.led_green,
+            "led_blue": self.led_blue,
             "relay_state": self.relay_state,
             "signal_strength": self.signal_strength,
             "boost": asdict(self.boost),

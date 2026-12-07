@@ -35,7 +35,19 @@ SWITCH_DESCRIPTIONS: tuple[SwitchEntityDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         has_entity_name=True,
     ),
+    SwitchEntityDescription(
+        key="dst_enabled",
+        name="Day-light saving",
+        entity_category=EntityCategory.CONFIG,
+        has_entity_name=True,
+    ),
 )
+
+ACTION_BY_KEY = {
+    "child_lock": "set_child_lock",
+    "adaptive_control": "set_adaptive_control",
+    "dst_enabled": "set_daylight_saving",
+}
 
 
 class EnstoBluetoothThermostatSwitch(CoordinatorEntity, SwitchEntity):
@@ -67,11 +79,9 @@ class EnstoBluetoothThermostatSwitch(CoordinatorEntity, SwitchEntity):
 
     async def _async_set_state(self, enabled: bool) -> None:
         """Write the new state to the thermostat."""
+        action = ACTION_BY_KEY[self.entity_description.key]
         try:
-            await self.coordinator.async_perform_action(
-                "set_child_lock" if self.entity_description.key == "child_lock" else "set_adaptive_control",
-                enabled,
-            )
+            await self.coordinator.async_perform_action(action, enabled)
         except ValueError as err:
             raise HomeAssistantError(err) from err
 
